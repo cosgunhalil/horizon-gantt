@@ -99,7 +99,9 @@ fn separator(right_aligned: impl Iterator<Item = bool>) -> String {
 
 fn write_table(out: &mut String, t: &Table, right_aligned: &[&str]) {
     out.push_str(&row(t.headers.iter().map(|h| escape(h))));
-    out.push_str(&separator(t.headers.iter().map(|h| right_aligned.contains(&h.as_str()))));
+    out.push_str(&separator(
+        t.headers.iter().map(|h| right_aligned.contains(&h.as_str())),
+    ));
     for r in &t.rows {
         out.push_str(&row(r.iter().map(|c| escape(&c.to_text()))));
     }
@@ -114,7 +116,10 @@ pub fn export(doc: &Document) -> String {
         out.push_str(&row([key.to_string(), escape(&value.to_text())]));
     }
     let s = doc.schedule();
-    out.push_str(&row(["Finish".to_string(), s.project_finish.format("%Y-%m-%d").to_string()]));
+    out.push_str(&row([
+        "Finish".to_string(),
+        s.project_finish.format("%Y-%m-%d").to_string(),
+    ]));
 
     out.push_str("\n## Tasks\n\n");
     let mut tasks = table::tasks_table(doc);
@@ -125,17 +130,23 @@ pub fn export(doc: &Document) -> String {
         let shown = if p.is_summary(pos) { format!("**{name}**") } else { name };
         r[name_col] = Cell::Text(format!("{indent}{shown}"));
     }
-    write_table(&mut out, &tasks, &["ID", "Outline Level", "Duration (days)", "% Complete"]);
+    write_table(
+        &mut out,
+        &tasks,
+        &["ID", "Outline Level", "Duration (days)", "% Complete"],
+    );
 
     if !p.resources.is_empty() {
         out.push_str("\n## Resources\n\n");
         write_table(&mut out, &table::resources_table(p), &["Max Units (%)"]);
     }
     if !p.baselines.is_empty() {
-        out.push_str("
+        out.push_str(
+            "
 ## Baselines
 
-");
+",
+        );
         write_table(&mut out, &table::baselines_table(p), &["Slot", "ID", "Duration (days)"]);
     }
     out
@@ -165,12 +176,18 @@ fn split_row(line: &str) -> Vec<String> {
     if !cur.trim().is_empty() {
         cells.push(cur);
     }
-    cells.into_iter().map(|c| unescape(c.trim()).trim().to_string()).collect()
+    cells
+        .into_iter()
+        .map(|c| unescape(c.trim()).trim().to_string())
+        .collect()
 }
 
 fn is_separator(line: &str) -> bool {
     let cells = split_row(line);
-    !cells.is_empty() && cells.iter().all(|c| !c.is_empty() && c.chars().all(|ch| matches!(ch, '-' | ':' | ' ')))
+    !cells.is_empty()
+        && cells
+            .iter()
+            .all(|c| !c.is_empty() && c.chars().all(|ch| matches!(ch, '-' | ':' | ' ')))
 }
 
 /// Removes surrounding `**bold**` / `__bold__` / `*italic*` / `` `code` `` markers.
@@ -233,11 +250,18 @@ fn list_table(text: &str) -> Table {
         let expanded = line.replace('\t', "    ");
         let indent = expanded.len() - expanded.trim_start().len();
         let t = expanded.trim_start();
-        let rest = if let Some(r) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")).or_else(|| t.strip_prefix("+ ")) {
+        let rest = if let Some(r) = t
+            .strip_prefix("- ")
+            .or_else(|| t.strip_prefix("* "))
+            .or_else(|| t.strip_prefix("+ "))
+        {
             r
         } else {
             let digits = t.chars().take_while(char::is_ascii_digit).count();
-            match t[digits..].strip_prefix(". ").or_else(|| t[digits..].strip_prefix(") ")) {
+            match t[digits..]
+                .strip_prefix(". ")
+                .or_else(|| t[digits..].strip_prefix(") "))
+            {
                 Some(r) if digits > 0 => r,
                 _ => continue,
             }
@@ -284,11 +308,14 @@ pub fn import(text: &str, default_name: &str, today: NaiveDate) -> Result<Import
         .iter()
         .enumerate()
         .filter(|(i, _)| Some(*i) != resources_idx && Some(*i) != baselines_idx)
-        .find(|(_, t)| t.section.contains("task") || has(&t.table, &["Name", "Task Name", "Task", "Title"]) && t.table.headers.len() > 2)
+        .find(|(_, t)| {
+            t.section.contains("task")
+                || has(&t.table, &["Name", "Task Name", "Task", "Title"]) && t.table.headers.len() > 2
+        })
         .map(|(i, _)| i);
-    let info_idx = found
-        .iter()
-        .position(|t| t.table.headers.len() == 2 && (has(&t.table, &["Setting", "Key", "Property"]) || t.section.contains("project")));
+    let info_idx = found.iter().position(|t| {
+        t.table.headers.len() == 2 && (has(&t.table, &["Setting", "Key", "Property"]) || t.section.contains("project"))
+    });
 
     let mut warnings = Vec::new();
     let mut info = match info_idx {
@@ -358,7 +385,10 @@ mod tests {
         let p = r.project;
         assert_eq!(p.name, "Garden");
         let names: Vec<&str> = p.tasks.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, ["Plan", "Measure beds", "Buy seeds", "Plant", "Tomatoes", "Herbs"]);
+        assert_eq!(
+            names,
+            ["Plan", "Measure beds", "Buy seeds", "Plant", "Tomatoes", "Herbs"]
+        );
         let levels: Vec<u32> = p.tasks.iter().map(|t| t.level).collect();
         assert_eq!(levels, [0, 1, 1, 0, 1, 1]);
         assert_eq!(p.tasks[1].percent_complete, 100);
@@ -399,12 +429,18 @@ mod tests {
         let b = &p.baselines[&2];
         assert_eq!(b.name, "Baseline 2");
         assert_eq!(b.entries.len(), 1);
-        assert_eq!(b.entries[&p.tasks[0].id].duration, 3, "duration computed from the dates");
+        assert_eq!(
+            b.entries[&p.tasks[0].id].duration, 3,
+            "duration computed from the dates"
+        );
         assert_eq!(r.warnings.len(), 3, "{:?}", r.warnings);
     }
 
     #[test]
     fn nothing_to_import() {
-        assert!(matches!(import("# Empty\n\nJust prose.\n", "x", today()), Err(IoError::Empty)));
+        assert!(matches!(
+            import("# Empty\n\nJust prose.\n", "x", today()),
+            Err(IoError::Empty)
+        ));
     }
 }

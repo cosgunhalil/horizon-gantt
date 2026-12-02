@@ -1,8 +1,8 @@
 //! A small, realistic sample plan shown on first launch.
 
 use chrono::{Datelike, NaiveDate, TimeDelta};
-use gantt_core::model::{LinkKind, Project, ScheduleMode, Task, TaskId};
 use gantt_core::Document;
+use gantt_core::model::{LinkKind, Project, ScheduleMode, Task, TaskId};
 
 /// "Website relaunch": phases, milestones, all link types, resources and a baseline.
 pub fn sample_document(today: NaiveDate) -> Document {
@@ -78,7 +78,8 @@ pub fn sample_document(today: NaiveDate) -> Document {
     // After the baseline the design slipped a little — the chart shows the variance.
     doc.set_duration(id(8), 10).expect("slip");
     let golive = doc.schedule().times[15].finish;
-    doc.set_deadline(id(16), Some(golive + TimeDelta::days(7))).expect("deadline");
+    doc.set_deadline(id(16), Some(golive + TimeDelta::days(7)))
+        .expect("deadline");
     doc.set_mode(id(17), ScheduleMode::Manual).expect("manual");
     // Start with an empty history so "Undo" doesn't take the sample apart.
     Document::new(doc.project().clone())

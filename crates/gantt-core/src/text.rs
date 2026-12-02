@@ -30,7 +30,9 @@ pub fn parse_predecessors(s: &str) -> Result<Vec<(usize, LinkKind, i32)>, Predec
     for tok in s.split([',', ';']).map(str::trim).filter(|t| !t.is_empty()) {
         let up = tok.to_uppercase().replace(' ', "");
         let digits: String = up.chars().take_while(|c| c.is_ascii_digit()).collect();
-        let id: usize = digits.parse().map_err(|_| PredecessorParseError::BadRow(tok.to_string()))?;
+        let id: usize = digits
+            .parse()
+            .map_err(|_| PredecessorParseError::BadRow(tok.to_string()))?;
         let mut rest = &up[digits.len()..];
         let mut kind = LinkKind::FinishToStart;
         if let Some(k) = rest.get(..2).and_then(LinkKind::from_code) {
@@ -45,7 +47,8 @@ pub fn parse_predecessors(s: &str) -> Result<Vec<(usize, LinkKind, i32)>, Predec
                 .trim_end_matches("DAY")
                 .trim_end_matches('D')
                 .trim_start_matches('+');
-            num.parse::<i32>().map_err(|_| PredecessorParseError::BadLag(tok.to_string()))?
+            num.parse::<i32>()
+                .map_err(|_| PredecessorParseError::BadLag(tok.to_string()))?
         };
         out.push((id, kind, lag));
     }

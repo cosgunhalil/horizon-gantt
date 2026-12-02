@@ -8,9 +8,9 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use chrono::{Datelike, Months, NaiveDate, TimeDelta};
+use gantt_core::Document;
 use gantt_core::model::{LinkKind, ScheduleMode};
 use gantt_core::text::format_predecessor;
-use gantt_core::Document;
 
 const ROW_H: f64 = 16.0;
 const HEADER_H: f64 = 30.0;
@@ -100,12 +100,23 @@ impl Default for Labels {
     fn default() -> Self {
         let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         Self {
-            columns: s(&["#", "Task name", "Duration", "Start", "Finish", "%", "Predecessors", "Resources"])
-                .try_into()
-                .expect("8"),
-            months: s(&["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
-                .try_into()
-                .expect("12"),
+            columns: s(&[
+                "#",
+                "Task name",
+                "Duration",
+                "Start",
+                "Finish",
+                "%",
+                "Predecessors",
+                "Resources",
+            ])
+            .try_into()
+            .expect("8"),
+            months: s(&[
+                "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+            ])
+            .try_into()
+            .expect("12"),
             weekdays: s(&["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]).try_into().expect("7"),
             day_suffix: "d".into(),
             page: "Page".into(),
@@ -134,7 +145,13 @@ pub struct ChartOptions {
 impl Default for ChartOptions {
     fn default() -> Self {
         Self {
-            columns: vec![PrintColumn::Id, PrintColumn::Name, PrintColumn::Duration, PrintColumn::Start, PrintColumn::Finish],
+            columns: vec![
+                PrintColumn::Id,
+                PrintColumn::Name,
+                PrintColumn::Duration,
+                PrintColumn::Start,
+                PrintColumn::Finish,
+            ],
             range: None,
             respect_collapsed: true,
             show_critical: true,
@@ -249,7 +266,10 @@ impl Svg {
 
     fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, fill: &str) {
         if w > 0.0 && h > 0.0 {
-            let _ = writeln!(self.body, r#"<rect x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" fill="{fill}"/>"#);
+            let _ = writeln!(
+                self.body,
+                r#"<rect x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" fill="{fill}"/>"#
+            );
         }
     }
 
@@ -325,7 +345,11 @@ impl Svg {
 "##,
             self.defs, self.body
         );
-        Page { svg, width: w, height: h }
+        Page {
+            svg,
+            width: w,
+            height: h,
+        }
     }
 }
 
@@ -375,7 +399,11 @@ fn unit_next(d: NaiveDate, u: Unit) -> NaiveDate {
 fn unit_label(d: NaiveDate, u: Unit, width: f64, top: bool, l: &Labels) -> String {
     let month = &l.months[d.month0() as usize];
     match u {
-        Unit::Day if width >= 22.0 => format!("{} {}", l.weekdays[d.weekday().num_days_from_monday() as usize], d.day()),
+        Unit::Day if width >= 22.0 => format!(
+            "{} {}",
+            l.weekdays[d.weekday().num_days_from_monday() as usize],
+            d.day()
+        ),
         Unit::Day if width >= 9.0 => d.day().to_string(),
         Unit::Week if top => format!("{} {} {}", d.day(), month, d.year()),
         Unit::Week if width >= 11.0 => d.day().to_string(),
@@ -407,7 +435,11 @@ impl<'a> Plan<'a> {
     fn new(doc: &'a Document, opts: &'a ChartOptions) -> Self {
         let p = doc.project();
         let s = doc.schedule();
-        let rows: Vec<usize> = if opts.respect_collapsed { p.visible_rows() } else { (0..p.tasks.len()).collect() };
+        let rows: Vec<usize> = if opts.respect_collapsed {
+            p.visible_rows()
+        } else {
+            (0..p.tasks.len()).collect()
+        };
         let mut row_of_pos = vec![None; p.tasks.len()];
         for (i, &pos) in rows.iter().enumerate() {
             row_of_pos[pos] = Some(i);
@@ -426,7 +458,11 @@ impl<'a> Plan<'a> {
         let mut res = vec![Vec::new(); p.tasks.len()];
         for a in &p.assignments {
             if let (Some(pos), Some(r)) = (p.position(a.task), p.resource(a.resource)) {
-                res[pos].push(if a.units == 100 { r.name.clone() } else { format!("{} [{}%]", r.name, a.units) });
+                res[pos].push(if a.units == 100 {
+                    r.name.clone()
+                } else {
+                    format!("{} [{}%]", r.name, a.units)
+                });
             }
         }
         Self {
@@ -487,7 +523,15 @@ impl<'a> Plan<'a> {
         for &c in &self.opts.columns {
             let w = c.width();
             svg.begin_clip(cx, y, w - 2.0, HEADER_H);
-            svg.text(cx + 3.0, y + HEADER_H - 6.0, &l.columns[c.index()], FONT, "start", true, C_TEXT);
+            svg.text(
+                cx + 3.0,
+                y + HEADER_H - 6.0,
+                &l.columns[c.index()],
+                FONT,
+                "start",
+                true,
+                C_TEXT,
+            );
             svg.end_group();
             svg.begin_clip(cx, body_y, w - 2.0, body_h);
             for i in rows.clone() {
@@ -554,15 +598,23 @@ impl<'a> Plan<'a> {
             let t = &sched.times[pos];
             let x0 = x_of(t.start);
             let milestone = !p.is_summary(pos) && p.tasks[pos].duration == 0;
-            let x1 = if milestone { x0 } else { x_of(t.finish + TimeDelta::days(1)) };
+            let x1 = if milestone {
+                x0
+            } else {
+                x_of(t.finish + TimeDelta::days(1))
+            };
             (x0, x1, yc_of(i), milestone)
         };
 
         // Links (under bars), including ones that leave the page.
         if self.opts.show_links {
             for link in &p.links {
-                let (Some(a), Some(b)) = (p.position(link.pred), p.position(link.succ)) else { continue };
-                let (Some(ra), Some(rb)) = (self.row_of_pos[a], self.row_of_pos[b]) else { continue };
+                let (Some(a), Some(b)) = (p.position(link.pred), p.position(link.succ)) else {
+                    continue;
+                };
+                let (Some(ra), Some(rb)) = (self.row_of_pos[a], self.row_of_pos[b]) else {
+                    continue;
+                };
                 if !(rows.contains(&ra) || rows.contains(&rb)) {
                     continue;
                 }
@@ -590,7 +642,14 @@ impl<'a> Plan<'a> {
                 let color = if critical { C_CRIT } else { C_LINK };
                 svg.polyline(&pts, color, 0.6);
                 let s = 2.5;
-                svg.polygon(&[end, (end.0 - entry * s * 1.4, end.1 - s), (end.0 - entry * s * 1.4, end.1 + s)], color);
+                svg.polygon(
+                    &[
+                        end,
+                        (end.0 - entry * s * 1.4, end.1 - s),
+                        (end.0 - entry * s * 1.4, end.1 + s),
+                    ],
+                    color,
+                );
             }
         }
 
@@ -603,24 +662,58 @@ impl<'a> Plan<'a> {
             let critical = self.opts.show_critical && t.critical;
             if let Some(e) = baseline.and_then(|b| b.entries.get(&task.id)) {
                 let bx0 = x_of(e.start);
-                let bx1 = if e.duration == 0 { bx0 + 1.5 } else { x_of(e.finish + TimeDelta::days(1)) };
-                svg.rrect(bx0, yc + bar_h / 2.0 + 1.0, (bx1 - bx0).max(1.5), 2.5, 0.8, C_BASELINE, None);
+                let bx1 = if e.duration == 0 {
+                    bx0 + 1.5
+                } else {
+                    x_of(e.finish + TimeDelta::days(1))
+                };
+                svg.rrect(
+                    bx0,
+                    yc + bar_h / 2.0 + 1.0,
+                    (bx1 - bx0).max(1.5),
+                    2.5,
+                    0.8,
+                    C_BASELINE,
+                    None,
+                );
             }
             if p.is_summary(pos) {
                 let top = yc - bar_h / 2.0;
                 svg.rect(x0, top, x1 - x0, 3.5, C_SUMMARY);
                 if task.percent_complete > 0 {
-                    svg.rect(x0, top, (x1 - x0) * f64::from(task.percent_complete) / 100.0, 1.8, C_BAR);
+                    svg.rect(
+                        x0,
+                        top,
+                        (x1 - x0) * f64::from(task.percent_complete) / 100.0,
+                        1.8,
+                        C_BAR,
+                    );
                 }
                 svg.polygon(&[(x0, top), (x0 + 4.0, top + 3.5), (x0, top + 7.0)], C_SUMMARY);
                 svg.polygon(&[(x1, top), (x1 - 4.0, top + 3.5), (x1, top + 7.0)], C_SUMMARY);
-                svg.text(x1 + 6.0, yc + FONT * 0.35, &task.name, FONT - 0.5, "start", false, C_WEAK);
+                svg.text(
+                    x1 + 6.0,
+                    yc + FONT * 0.35,
+                    &task.name,
+                    FONT - 0.5,
+                    "start",
+                    false,
+                    C_WEAK,
+                );
             } else if milestone {
                 let s = bar_h / 2.0 + 1.0;
                 let color = if critical { C_CRIT } else { C_SUMMARY };
                 svg.polygon(&[(x0, yc - s), (x0 + s, yc), (x0, yc + s), (x0 - s, yc)], color);
                 let label = format!("{}  {}", task.name, t.start.format("%Y-%m-%d"));
-                svg.text(x0 + s + 3.0, yc + FONT * 0.35, &label, FONT - 0.5, "start", false, C_WEAK);
+                svg.text(
+                    x0 + s + 3.0,
+                    yc + FONT * 0.35,
+                    &label,
+                    FONT - 0.5,
+                    "start",
+                    false,
+                    C_WEAK,
+                );
             } else {
                 let (fill, prog) = if critical {
                     (C_CRIT, C_CRIT_PROGRESS)
@@ -636,7 +729,15 @@ impl<'a> Plan<'a> {
                     let pw = w * f64::from(task.percent_complete) / 100.0;
                     svg.rect(x0, yc - bar_h * 0.2, pw, bar_h * 0.4, prog);
                 }
-                svg.text(x0 + w + 3.0, yc + FONT * 0.35, &self.res[pos], FONT - 0.5, "start", false, C_WEAK);
+                svg.text(
+                    x0 + w + 3.0,
+                    yc + FONT * 0.35,
+                    &self.res[pos],
+                    FONT - 0.5,
+                    "start",
+                    false,
+                    C_WEAK,
+                );
             }
             if let Some(dl) = task.deadline {
                 let dx = x_of(dl + TimeDelta::days(1));
@@ -659,7 +760,11 @@ impl<'a> Plan<'a> {
         let p = self.doc.project();
         let s = self.doc.schedule();
         svg.text(x, y + 14.0, &p.name, 13.0, "start", true, C_TEXT);
-        let sub = format!("{} – {}", s.project_start.format("%Y-%m-%d"), s.project_finish.format("%Y-%m-%d"));
+        let sub = format!(
+            "{} – {}",
+            s.project_start.format("%Y-%m-%d"),
+            s.project_finish.format("%Y-%m-%d")
+        );
         svg.text(x, y + 26.0, &sub, FONT, "start", false, C_WEAK);
     }
 }

@@ -14,7 +14,8 @@ pub fn export(doc: &Document) -> Result<Vec<u8>, IoError> {
         let mut w = csv::Writer::from_writer(&mut out);
         w.write_record(&t.headers).map_err(|e| IoError::Csv(e.to_string()))?;
         for row in &t.rows {
-            w.write_record(row.iter().map(Cell::to_text)).map_err(|e| IoError::Csv(e.to_string()))?;
+            w.write_record(row.iter().map(Cell::to_text))
+                .map_err(|e| IoError::Csv(e.to_string()))?;
         }
         w.flush()?;
     }
@@ -53,11 +54,23 @@ pub fn import(bytes: &[u8], default_name: &str, today: NaiveDate) -> Result<Impo
         let rec = rec.map_err(|e| IoError::Csv(e.to_string()))?;
         rows.push(
             rec.iter()
-                .map(|s| if s.is_empty() { Cell::Empty } else { Cell::Text(s.to_string()) })
+                .map(|s| {
+                    if s.is_empty() {
+                        Cell::Empty
+                    } else {
+                        Cell::Text(s.to_string())
+                    }
+                })
                 .collect(),
         );
     }
-    table::project_from_tables(&Table { headers, rows }, None, ProjectInfo::default(), default_name, today)
+    table::project_from_tables(
+        &Table { headers, rows },
+        None,
+        ProjectInfo::default(),
+        default_name,
+        today,
+    )
 }
 
 #[cfg(test)]
@@ -66,7 +79,8 @@ mod tests {
 
     #[test]
     fn semicolon_csv_with_bom() {
-        let csv = "\u{feff}Name;Duration;Start;Predecessors;Outline Level\nPhase;;;;1\nA;3;16.11.2026;;2\nB;2;;2SS+1;2\n";
+        let csv =
+            "\u{feff}Name;Duration;Start;Predecessors;Outline Level\nPhase;;;;1\nA;3;16.11.2026;;2\nB;2;;2SS+1;2\n";
         let r = import(csv.as_bytes(), "Plan", NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()).unwrap();
         let p = &r.project;
         assert_eq!(p.tasks.len(), 3);

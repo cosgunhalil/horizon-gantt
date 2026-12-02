@@ -204,9 +204,7 @@ impl Graph {
                 }
             }
         }
-        let mut queue: Vec<usize> = (0..2 * self.n)
-            .filter(|&u| self.active[u] && indeg[u] == 0)
-            .collect();
+        let mut queue: Vec<usize> = (0..2 * self.n).filter(|&u| self.active[u] && indeg[u] == 0).collect();
         // Process in reverse so pops come out in ascending node order (stable, row-ordered).
         queue.reverse();
         let mut order = Vec::with_capacity(2 * self.n);
@@ -260,9 +258,7 @@ fn rollup_percent(tasks: &[Task], ol: &Outline) -> Vec<u8> {
                 a.3 += acc[c].3;
             }
             acc[p] = a;
-            out[p] = (a.0 + a.1 / 2)
-                .checked_div(a.1)
-                .unwrap_or(a.2 / a.3.max(1)) as u8;
+            out[p] = (a.0 + a.1 / 2).checked_div(a.1).unwrap_or(a.2 / a.3.max(1)) as u8;
         } else {
             let t = &tasks[p];
             let pct = u64::from(t.percent_complete.min(100));
@@ -401,7 +397,11 @@ pub fn schedule(project: &mut Project) -> Schedule {
             }
             for &li in &g.link_out[p] {
                 let s = g.links[li].2;
-                let (sls, slf) = if ol.summary[s] { (in_ls[s], i64::MAX) } else { (ls[s], lf[s]) };
+                let (sls, slf) = if ol.summary[s] {
+                    (in_ls[s], i64::MAX)
+                } else {
+                    (ls[s], lf[s])
+                };
                 let lag = lag_of(li);
                 match kind_of(li) {
                     LinkKind::FinishToStart => lf_b = lf_b.min(sls.saturating_sub(lag)),
@@ -435,7 +435,11 @@ pub fn schedule(project: &mut Project) -> Schedule {
             }
             for &li in &g.link_out[p] {
                 let s = g.links[li].2;
-                let (sls, slf) = if ol.summary[s] { (in_ls[s], i64::MAX) } else { (ls[s], lf[s]) };
+                let (sls, slf) = if ol.summary[s] {
+                    (in_ls[s], i64::MAX)
+                } else {
+                    (ls[s], lf[s])
+                };
                 let lag = lag_of(li);
                 let bound = match kind_of(li) {
                     LinkKind::FinishToStart => sls.saturating_sub(lag),
@@ -472,9 +476,10 @@ pub fn schedule(project: &mut Project) -> Schedule {
 
     for (p, t) in tasks.iter().enumerate() {
         if let Some(dl) = t.deadline
-            && ef[p] > cal.end_index_for_finish(dl, ef[p] - es[p]) {
-                warnings.push(ScheduleWarning::DeadlineMissed(t.id));
-            }
+            && ef[p] > cal.end_index_for_finish(dl, ef[p] - es[p])
+        {
+            warnings.push(ScheduleWarning::DeadlineMissed(t.id));
+        }
     }
 
     let percent = rollup_percent(tasks, &ol);
@@ -641,20 +646,36 @@ mod tests {
         let mut p = project(&[("A", 0, 1), ("B", 0, 1), ("C", 0, 1)]);
         link(&mut p, 1, 2, LinkKind::FinishToStart, 0);
         link(&mut p, 2, 3, LinkKind::FinishToStart, 0);
-        assert_eq!(link_problem(&p, TaskId(3), TaskId(1), LinkKind::FinishToStart), Some(LinkProblem::Cycle));
+        assert_eq!(
+            link_problem(&p, TaskId(3), TaskId(1), LinkKind::FinishToStart),
+            Some(LinkProblem::Cycle)
+        );
         assert_eq!(link_problem(&p, TaskId(1), TaskId(3), LinkKind::FinishToStart), None);
-        assert_eq!(link_problem(&p, TaskId(1), TaskId(2), LinkKind::FinishToStart), Some(LinkProblem::Duplicate));
+        assert_eq!(
+            link_problem(&p, TaskId(1), TaskId(2), LinkKind::FinishToStart),
+            Some(LinkProblem::Duplicate)
+        );
         link(&mut p, 3, 1, LinkKind::FinishToStart, 0);
         let s = schedule(&mut p);
-        assert!(s.warnings.iter().any(|w| matches!(w, ScheduleWarning::Cycle(ids) if ids.len() == 3)));
+        assert!(
+            s.warnings
+                .iter()
+                .any(|w| matches!(w, ScheduleWarning::Cycle(ids) if ids.len() == 3))
+        );
     }
 
     #[test]
     fn rejects_summary_child_links() {
         let p = project(&[("Phase", 0, 0), ("A", 1, 2)]);
-        assert_eq!(link_problem(&p, TaskId(1), TaskId(2), LinkKind::FinishToStart), Some(LinkProblem::SummaryAndChild));
+        assert_eq!(
+            link_problem(&p, TaskId(1), TaskId(2), LinkKind::FinishToStart),
+            Some(LinkProblem::SummaryAndChild)
+        );
         let p = project(&[("X", 0, 1), ("Phase", 0, 0), ("A", 1, 2)]);
-        assert_eq!(link_problem(&p, TaskId(1), TaskId(2), LinkKind::FinishToFinish), Some(LinkProblem::FinishLinkToSummary));
+        assert_eq!(
+            link_problem(&p, TaskId(1), TaskId(2), LinkKind::FinishToFinish),
+            Some(LinkProblem::FinishLinkToSummary)
+        );
     }
 
     #[test]

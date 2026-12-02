@@ -3,7 +3,7 @@
 
 use chrono::NaiveDate;
 use eframe::egui::{self, Context, Id, RichText, Window};
-use gantt_core::model::{Resource, BASELINE_SLOTS};
+use gantt_core::model::{BASELINE_SLOTS, Resource};
 use gantt_core::{Calendar, Document};
 
 use crate::i18n::tr;
@@ -53,7 +53,14 @@ impl Dialogs {
         });
     }
 
-    pub fn show(&mut self, ctx: &Context, doc: &Document, derived: &Derived, palette: Palette, actions: &mut Vec<Action>) {
+    pub fn show(
+        &mut self,
+        ctx: &Context,
+        doc: &Document,
+        derived: &Derived,
+        palette: Palette,
+        actions: &mut Vec<Action>,
+    ) {
         self.project_info_window(ctx, actions);
         self.calendar_window(ctx, palette, actions);
         self.resources_window(ctx, doc, derived, palette, actions);
@@ -63,7 +70,9 @@ impl Dialogs {
     }
 
     fn import_report_window(&mut self, ctx: &Context, palette: Palette) {
-        let Some((name, warnings)) = &self.import_report else { return };
+        let Some((name, warnings)) = &self.import_report else {
+            return;
+        };
         let mut open = true;
         let mut close = false;
         Window::new(tr("Import report"))
@@ -92,7 +101,9 @@ impl Dialogs {
     }
 
     fn project_info_window(&mut self, ctx: &Context, actions: &mut Vec<Action>) {
-        let Some(draft) = self.project_info.as_mut() else { return };
+        let Some(draft) = self.project_info.as_mut() else {
+            return;
+        };
         let mut open = true;
         let mut close = false;
         Window::new(tr("Project information"))
@@ -100,16 +111,19 @@ impl Dialogs {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                egui::Grid::new("project-info").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
-                    ui.label(tr("Name"));
-                    ui.text_edit_singleline(&mut draft.name);
-                    ui.end_row();
-                    ui.label(tr("Start date"));
-                    if let Some(d) = date_picker(ui, "project-start", draft.start) {
-                        draft.start = d;
-                    }
-                    ui.end_row();
-                });
+                egui::Grid::new("project-info")
+                    .num_columns(2)
+                    .spacing([10.0, 8.0])
+                    .show(ui, |ui| {
+                        ui.label(tr("Name"));
+                        ui.text_edit_singleline(&mut draft.name);
+                        ui.end_row();
+                        ui.label(tr("Start date"));
+                        if let Some(d) = date_picker(ui, "project-start", draft.start) {
+                            draft.start = d;
+                        }
+                        ui.end_row();
+                    });
                 ui.label(RichText::new(tr("Tasks without predecessors start on the project start date.")).small());
                 ui.separator();
                 ui.horizontal(|ui| {
@@ -154,7 +168,11 @@ impl Dialogs {
                     }
                     for (i, h) in draft.holidays.iter().enumerate() {
                         ui.horizontal(|ui| {
-                            ui.label(format!("{}  {}", format_date(*h), weekday_long(chrono::Datelike::weekday(h).num_days_from_monday() as usize)));
+                            ui.label(format!(
+                                "{}  {}",
+                                format_date(*h),
+                                weekday_long(chrono::Datelike::weekday(h).num_days_from_monday() as usize)
+                            ));
                             if ui.small_button(tr("Remove")).clicked() {
                                 remove = Some(i);
                             }
@@ -195,7 +213,14 @@ impl Dialogs {
         }
     }
 
-    fn resources_window(&mut self, ctx: &Context, doc: &Document, derived: &Derived, palette: Palette, actions: &mut Vec<Action>) {
+    fn resources_window(
+        &mut self,
+        ctx: &Context,
+        doc: &Document,
+        derived: &Derived,
+        palette: Palette,
+        actions: &mut Vec<Action>,
+    ) {
         if !self.resources {
             return;
         }

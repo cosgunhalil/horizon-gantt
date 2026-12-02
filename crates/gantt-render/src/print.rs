@@ -8,8 +8,8 @@
 
 use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteDC, GetDeviceCaps, HALFTONE, HDC, HORZRES,
-    LOGPIXELSX, LOGPIXELSY, SRCCOPY, SetStretchBltMode, StretchDIBits, VERTRES,
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteDC, GetDeviceCaps, HALFTONE, HDC, HORZRES, LOGPIXELSX,
+    LOGPIXELSY, SRCCOPY, SetStretchBltMode, StretchDIBits, VERTRES,
 };
 use windows::Win32::Storage::Xps::{AbortDoc, DOCINFOW, EndDoc, EndPage, StartDocW, StartPage};
 use windows::Win32::UI::Controls::Dialogs::{
@@ -18,9 +18,9 @@ use windows::Win32::UI::Controls::Dialogs::{
 };
 use windows::core::PCWSTR;
 
+use crate::RenderError;
 use crate::output::rasterize;
 use crate::scene::Page;
-use crate::RenderError;
 
 const MAX_DPI: f64 = 300.0;
 

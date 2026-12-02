@@ -6,9 +6,9 @@ project files trustworthy.
 
 ## Getting started
 
-- Rust **1.89+** (edition 2024) on Windows with the MSVC toolchain
+- Rust **1.95+** (edition 2024) on Windows with the MSVC toolchain
   (`rustup show` should list `x86_64-pc-windows-msvc`). The minimum comes from
-  egui/eframe 0.38 and the standard-library file locks used by crash recovery.
+  egui/eframe 0.38; CI checks the code still builds on exactly 1.95.
 - `cargo run` builds and starts the app with a sample project;
   `cargo run --release` gives an optimized build without the console window.
 - `cargo build --release` puts `horizon-gantt.exe` in `target/release`.

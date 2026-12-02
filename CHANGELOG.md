@@ -29,3 +29,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Other
 
 - *(docs)* add code of conduct, contributing guide, security policy, licenses, issue and PR templates
+- *(ci)* CI, CodeQL code scanning, Dependabot and a tag-driven release pipeline
+- *(build)* require Rust 1.95, the minimum egui 0.38 needs

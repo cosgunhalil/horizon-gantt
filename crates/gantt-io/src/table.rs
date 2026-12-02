@@ -6,8 +6,8 @@ use std::collections::HashMap;
 
 use chrono::{NaiveDate, TimeDelta};
 use gantt_core::model::{
-    Assignment, BASELINE_SLOTS, Baseline, BaselineEntry, Constraint, Link, LinkId, Resource, ResourceId,
-    ScheduleMode, Task, TaskId,
+    Assignment, BASELINE_SLOTS, Baseline, BaselineEntry, Constraint, Link, LinkId, Resource, ResourceId, ScheduleMode,
+    Task, TaskId,
 };
 use gantt_core::ops::Op;
 use gantt_core::schedule::{self, LinkProblem};
@@ -135,7 +135,11 @@ pub fn tasks_table(doc: &Document) -> Table {
                 .assignments_of(t.id)
                 .filter_map(|a| {
                     p.resource(a.resource).map(|r| {
-                        if a.units == 100 { r.name.clone() } else { format!("{} [{}%]", r.name, a.units) }
+                        if a.units == 100 {
+                            r.name.clone()
+                        } else {
+                            format!("{} [{}%]", r.name, a.units)
+                        }
                     })
                 })
                 .collect();
@@ -144,7 +148,11 @@ pub fn tasks_table(doc: &Document) -> Table {
                 text(wbs[pos].clone()),
                 Cell::Number(f64::from(t.level + 1)),
                 text(t.name.clone()),
-                text(if t.mode == ScheduleMode::Manual { "Manual" } else { "Auto" }),
+                text(if t.mode == ScheduleMode::Manual {
+                    "Manual"
+                } else {
+                    "Auto"
+                }),
                 Cell::Number(f64::from(t.duration)),
                 Cell::Date(times.start),
                 Cell::Date(times.finish),
@@ -170,7 +178,13 @@ pub fn resources_table(p: &Project) -> Table {
         rows: p
             .resources
             .iter()
-            .map(|r| vec![text(r.name.clone()), text(r.initials.clone()), Cell::Number(f64::from(r.max_units))])
+            .map(|r| {
+                vec![
+                    text(r.name.clone()),
+                    text(r.initials.clone()),
+                    Cell::Number(f64::from(r.max_units)),
+                ]
+            })
             .collect(),
     }
 }
@@ -187,7 +201,12 @@ pub fn project_info_rows(p: &Project) -> Vec<(&'static str, Cell)> {
         .filter(|(w, _)| **w)
         .map(|(_, d)| d)
         .collect();
-    let holidays: Vec<String> = p.calendar.holidays().iter().map(|d| d.format("%Y-%m-%d").to_string()).collect();
+    let holidays: Vec<String> = p
+        .calendar
+        .holidays()
+        .iter()
+        .map(|d| d.format("%Y-%m-%d").to_string())
+        .collect();
     vec![
         ("Name", text(p.name.clone())),
         ("Start", Cell::Date(p.start)),
@@ -216,7 +235,10 @@ impl ProjectInfo {
                 "workingdays" => {
                     let mut w = [false; 7];
                     for part in value.text_trimmed().split([',', ';', ' ']).filter(|s| !s.is_empty()) {
-                        match WEEKDAYS.iter().position(|d| part.to_lowercase().starts_with(&d.to_lowercase())) {
+                        match WEEKDAYS
+                            .iter()
+                            .position(|d| part.to_lowercase().starts_with(&d.to_lowercase()))
+                        {
                             Some(i) => w[i] = true,
                             None => warnings.push(format!("Unknown working day '{part}'")),
                         }
@@ -224,7 +246,12 @@ impl ProjectInfo {
                     weekdays = Some(w);
                 }
                 "holidays" => {
-                    for part in value.text_trimmed().split([',', ';']).map(str::trim).filter(|s| !s.is_empty()) {
+                    for part in value
+                        .text_trimmed()
+                        .split([',', ';'])
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
                         match parse_date_text(part) {
                             Some(d) => holidays.push(d),
                             None => warnings.push(format!("Cannot read holiday '{part}'")),
@@ -269,7 +296,9 @@ pub fn parse_date_text(s: &str) -> Option<NaiveDate> {
     // "Mon 11/16/26" (MS Project) → drop a leading weekday name.
     if let Some((first, rest)) = s.split_once(' ') {
         let f = first.trim_end_matches(',').to_lowercase();
-        let weekday = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].iter().any(|w| f.starts_with(w));
+        let weekday = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+            .iter()
+            .any(|w| f.starts_with(w));
         if weekday && f.chars().all(char::is_alphabetic) {
             s = rest.trim();
         }
@@ -321,7 +350,10 @@ pub fn parse_duration_text(s: &str, hours_per_day: f64) -> Option<u32> {
     if s == "milestone" {
         return Some(0);
     }
-    let num: String = s.chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect();
+    let num: String = s
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',')
+        .collect();
     let n: f64 = num.replace(',', ".").parse().ok()?;
     let unit = s[num.len()..].trim().trim_start_matches('e');
     let days = match unit {
@@ -350,7 +382,12 @@ fn parse_assignments(s: &str) -> Vec<(String, u32)> {
         .filter(|p| !p.is_empty())
         .map(|p| {
             if let (Some(open), true) = (p.rfind('['), p.ends_with(']')) {
-                let units = p[open + 1..p.len() - 1].trim().trim_end_matches('%').trim().parse::<f64>().ok();
+                let units = p[open + 1..p.len() - 1]
+                    .trim()
+                    .trim_end_matches('%')
+                    .trim()
+                    .parse::<f64>()
+                    .ok();
                 if let Some(u) = units {
                     return (p[..open].trim().to_string(), u.round().max(1.0) as u32);
                 }
@@ -400,24 +437,49 @@ pub(crate) fn project_from_tables_with_ids(
 ) -> Result<(ImportResult, HashMap<String, TaskId>), IoError> {
     let h = &tasks.headers;
     let col = |aliases: &[&str]| find_column(h, aliases);
-    let c_name = col(&["Name", "Task Name", "Task", "Title", "Summary", "Activity"]).ok_or(IoError::MissingColumn("Name"))?;
+    let c_name =
+        col(&["Name", "Task Name", "Task", "Title", "Summary", "Activity"]).ok_or(IoError::MissingColumn("Name"))?;
     let c_id = col(&["ID", "#", "Task ID", "Row"]);
     let c_wbs = col(&["WBS", "Outline Number", "WBS Code"]);
     let c_level = col(&["Outline Level", "Level", "Indent", "Indent Level"]);
     let c_mode = col(&["Mode", "Task Mode", "Scheduling Mode"]);
     let c_dur = col(&["Duration (days)", "Duration", "Duration Days", "Days", "Work Days"]);
     let c_start = col(&["Start", "Start Date", "Begin", "Planned Start", "Begin Date"]);
-    let c_finish = col(&["Finish", "Finish Date", "End", "End Date", "Due Date", "Due", "Planned Finish"]);
-    let c_pct = col(&["% Complete", "Percent Complete", "Progress", "Complete", "%", "% Done", "Done"]);
+    let c_finish = col(&[
+        "Finish",
+        "Finish Date",
+        "End",
+        "End Date",
+        "Due Date",
+        "Due",
+        "Planned Finish",
+    ]);
+    let c_pct = col(&[
+        "% Complete",
+        "Percent Complete",
+        "Progress",
+        "Complete",
+        "%",
+        "% Done",
+        "Done",
+    ]);
     let c_preds = col(&["Predecessors", "Predecessor", "Depends On", "Dependencies"]);
-    let c_res = col(&["Resources", "Resource Names", "Resource", "Assigned To", "Assignee", "Owner"]);
+    let c_res = col(&[
+        "Resources",
+        "Resource Names",
+        "Resource",
+        "Assigned To",
+        "Assignee",
+        "Owner",
+    ]);
     let c_ctype = col(&["Constraint Type", "Constraint"]);
     let c_cdate = col(&["Constraint Date"]);
     let c_deadline = col(&["Deadline"]);
     let c_notes = col(&["Notes", "Note", "Description", "Comments"]);
 
     let mut warnings = Vec::new();
-    let cell = |row: &Vec<Cell>, c: Option<usize>| -> Cell { c.and_then(|i| row.get(i).cloned()).unwrap_or(Cell::Empty) };
+    let cell =
+        |row: &Vec<Cell>, c: Option<usize>| -> Cell { c.and_then(|i| row.get(i).cloned()).unwrap_or(Cell::Empty) };
 
     let mut rows: Vec<RowData> = Vec::new();
     for (i, row) in tasks.rows.iter().enumerate() {
@@ -432,7 +494,10 @@ pub(crate) fn project_from_tables_with_ids(
         let dur_cell = cell(row, c_dur);
         let duration = parse_duration_cell(&dur_cell);
         if duration.is_none() && !dur_cell.is_empty() {
-            warnings.push(format!("Row {line}: cannot read duration '{}'", dur_cell.text_trimmed()));
+            warnings.push(format!(
+                "Row {line}: cannot read duration '{}'",
+                dur_cell.text_trimmed()
+            ));
         }
         let date_of = |c: Option<usize>, what: &str, warnings: &mut Vec<String>| {
             let v = cell(row, c);
@@ -485,7 +550,11 @@ pub(crate) fn project_from_tables_with_ids(
         rows.iter().map(|r| r.level.unwrap_or(min) - min).collect()
     } else if rows.iter().any(|r| r.wbs.is_some()) {
         rows.iter()
-            .map(|r| r.wbs.as_deref().map_or(0, |w| w.trim_end_matches('.').matches('.').count() as i64))
+            .map(|r| {
+                r.wbs
+                    .as_deref()
+                    .map_or(0, |w| w.trim_end_matches('.').matches('.').count() as i64)
+            })
             .collect()
     } else {
         vec![0; rows.len()]
@@ -509,7 +578,9 @@ pub(crate) fn project_from_tables_with_ids(
             .or_else(|| rows.iter().filter_map(|r| r.start).min())
             .unwrap_or(today),
     );
-    let mut data = Project::new(info.name.unwrap_or_else(|| default_name.to_string()), start).data().clone();
+    let mut data = Project::new(info.name.unwrap_or_else(|| default_name.to_string()), start)
+        .data()
+        .clone();
     data.calendar = calendar.clone();
 
     let mut given_start: Vec<Option<NaiveDate>> = Vec::new();
@@ -521,7 +592,11 @@ pub(crate) fn project_from_tables_with_ids(
         });
         let mut t = Task::new(id, r.name.clone(), r.start.unwrap_or(start), duration);
         t.level = levels[i] as u32;
-        t.mode = if r.manual { ScheduleMode::Manual } else { ScheduleMode::Auto };
+        t.mode = if r.manual {
+            ScheduleMode::Manual
+        } else {
+            ScheduleMode::Auto
+        };
         t.percent_complete = r
             .percent
             .map(|p| if fractions { p * 100.0 } else { p })
@@ -555,7 +630,12 @@ pub(crate) fn project_from_tables_with_ids(
                 let max_units = match cell(row, c_max) {
                     Cell::Number(n) if (n <= 10.0 && n.fract() != 0.0) || n == 1.0 => (n * 100.0).round() as u32,
                     Cell::Number(n) => n.round() as u32,
-                    Cell::Text(s) => s.trim().trim_end_matches('%').trim().parse::<f64>().map_or(100, |n| n.round() as u32),
+                    Cell::Text(s) => s
+                        .trim()
+                        .trim_end_matches('%')
+                        .trim()
+                        .parse::<f64>()
+                        .map_or(100, |n| n.round() as u32),
                     _ => 100,
                 }
                 .max(1);
@@ -567,8 +647,11 @@ pub(crate) fn project_from_tables_with_ids(
     }
 
     // Links: predecessors refer to the ID column when present, else to row numbers.
-    let id_to_row: HashMap<String, usize> =
-        rows.iter().enumerate().filter_map(|(i, r)| r.id_ref.clone().map(|id| (id, i))).collect();
+    let id_to_row: HashMap<String, usize> = rows
+        .iter()
+        .enumerate()
+        .filter_map(|(i, r)| r.id_ref.clone().map(|id| (id, i)))
+        .collect();
     for (i, r) in rows.iter().enumerate() {
         if r.preds.is_empty() {
             continue;
@@ -590,9 +673,15 @@ pub(crate) fn project_from_tables_with_ids(
                     match schedule::link_problem(&project, pred, succ, kind) {
                         None => {
                             let id = LinkId(project.alloc_id());
-                            Op::AddLink(Link { id, pred, succ, kind, lag })
-                                .apply(&mut project)
-                                .map_err(|e| IoError::Invalid(e.to_string()))?;
+                            Op::AddLink(Link {
+                                id,
+                                pred,
+                                succ,
+                                kind,
+                                lag,
+                            })
+                            .apply(&mut project)
+                            .map_err(|e| IoError::Invalid(e.to_string()))?;
                         }
                         Some(LinkProblem::Duplicate) => {}
                         Some(p) => warnings.push(format!("Row {}: link from {reference} skipped ({p})", r.line)),
@@ -625,23 +714,40 @@ pub(crate) fn project_from_tables_with_ids(
             if project.assignments.iter().any(|a| a.task == task && a.resource == id) {
                 continue;
             }
-            Op::AddAssignment(Assignment { task, resource: id, units })
-                .apply(&mut project)
-                .map_err(|e| IoError::Invalid(e.to_string()))?;
+            Op::AddAssignment(Assignment {
+                task,
+                resource: id,
+                units,
+            })
+            .apply(&mut project)
+            .map_err(|e| IoError::Invalid(e.to_string()))?;
         }
     }
 
     keep_given_starts(&mut project, &given_start);
     let ids: HashMap<String, TaskId> = if id_to_row.is_empty() {
-        (0..rows.len()).map(|i| ((i + 1).to_string(), TaskId(i as u64 + 1))).collect()
+        (0..rows.len())
+            .map(|i| ((i + 1).to_string(), TaskId(i as u64 + 1)))
+            .collect()
     } else {
-        id_to_row.into_iter().map(|(id, i)| (id, TaskId(i as u64 + 1))).collect()
+        id_to_row
+            .into_iter()
+            .map(|(id, i)| (id, TaskId(i as u64 + 1)))
+            .collect()
     };
     Ok((ImportResult { project, warnings }, ids))
 }
 
-pub const BASELINE_HEADERS: [&str; 8] =
-    ["Slot", "Baseline", "Saved On", "ID", "Task", "Start", "Finish", "Duration (days)"];
+pub const BASELINE_HEADERS: [&str; 8] = [
+    "Slot",
+    "Baseline",
+    "Saved On",
+    "ID",
+    "Task",
+    "Start",
+    "Finish",
+    "Duration (days)",
+];
 
 /// One row per saved baseline entry, by slot then task order.
 pub fn baselines_table(p: &Project) -> Table {
@@ -705,7 +811,9 @@ pub(crate) fn apply_baselines(
         })
         .unwrap_or(0);
         if !(0..i64::from(BASELINE_SLOTS)).contains(&slot) {
-            warnings.push(format!("Baselines row {line}: baseline number {slot} is out of range (0–10)"));
+            warnings.push(format!(
+                "Baselines row {line}: baseline number {slot} is out of range (0–10)"
+            ));
             continue;
         }
         let id_text = get(row, Some(c_id)).text_trimmed();
@@ -713,9 +821,10 @@ pub(crate) fn apply_baselines(
             warnings.push(format!("Baselines row {line}: task {id_text} not found"));
             continue;
         };
-        let (Some(start), Some(finish)) =
-            (parse_date_cell(&get(row, Some(c_start))), parse_date_cell(&get(row, Some(c_finish))))
-        else {
+        let (Some(start), Some(finish)) = (
+            parse_date_cell(&get(row, Some(c_start))),
+            parse_date_cell(&get(row, Some(c_finish))),
+        ) else {
             warnings.push(format!("Baselines row {line}: cannot read the start or finish date"));
             continue;
         };
@@ -723,19 +832,33 @@ pub(crate) fn apply_baselines(
             .unwrap_or_else(|| project.calendar.working_days_between(start, finish).max(0) as u32);
         let b = baselines.entry(slot as u8).or_insert_with(|| Baseline {
             name: if name.is_empty() {
-                if slot == 0 { "Baseline".to_string() } else { format!("Baseline {slot}") }
+                if slot == 0 {
+                    "Baseline".to_string()
+                } else {
+                    format!("Baseline {slot}")
+                }
             } else {
                 name.clone()
             },
             saved_on: parse_date_cell(&get(row, c_saved)).unwrap_or(today),
             entries: HashMap::new(),
         });
-        b.entries.insert(task, BaselineEntry { start, finish, duration });
+        b.entries.insert(
+            task,
+            BaselineEntry {
+                start,
+                finish,
+                duration,
+            },
+        );
     }
     for (slot, baseline) in baselines {
-        Op::SetBaseline { slot, baseline: Some(baseline) }
-            .apply(project)
-            .map_err(|e| IoError::Invalid(e.to_string()))?;
+        Op::SetBaseline {
+            slot,
+            baseline: Some(baseline),
+        }
+        .apply(project)
+        .map_err(|e| IoError::Invalid(e.to_string()))?;
     }
     Ok(())
 }
@@ -743,14 +866,22 @@ pub(crate) fn apply_baselines(
 fn add_resource(project: &mut Project, name: &str, initials: String, max_units: u32) -> ResourceId {
     let id = ResourceId(project.alloc_id());
     let initials = if initials.is_empty() {
-        name.split_whitespace().filter_map(|w| w.chars().next()).flat_map(char::to_uppercase).collect()
+        name.split_whitespace()
+            .filter_map(|w| w.chars().next())
+            .flat_map(char::to_uppercase)
+            .collect()
     } else {
         initials
     };
     let at = project.resources.len();
     Op::InsertResource {
         at,
-        resource: Resource { id, name: name.to_string(), initials, max_units },
+        resource: Resource {
+            id,
+            name: name.to_string(),
+            initials,
+            max_units,
+        },
     }
     .apply(project)
     .expect("fresh resource id");
@@ -813,19 +944,53 @@ mod tests {
 
     #[test]
     fn assignments_text() {
-        assert_eq!(parse_assignments("Ada; Bob [50%]"), vec![("Ada".into(), 100), ("Bob".into(), 50)]);
-        assert_eq!(parse_assignments("Ada, Bob"), vec![("Ada".into(), 100), ("Bob".into(), 100)]);
+        assert_eq!(
+            parse_assignments("Ada; Bob [50%]"),
+            vec![("Ada".into(), 100), ("Bob".into(), 50)]
+        );
+        assert_eq!(
+            parse_assignments("Ada, Bob"),
+            vec![("Ada".into(), 100), ("Bob".into(), 100)]
+        );
     }
 
     #[test]
     fn foreign_sheet_with_aliases() {
         let t = |s: &str| Cell::Text(s.to_string());
         let table = Table {
-            headers: vec!["Task".into(), "Begin".into(), "End".into(), "Progress".into(), "Depends on".into(), "Assignee".into()],
+            headers: vec![
+                "Task".into(),
+                "Begin".into(),
+                "End".into(),
+                "Progress".into(),
+                "Depends on".into(),
+                "Assignee".into(),
+            ],
             rows: vec![
-                vec![t("Plan"), t("2026-11-16"), t("2026-11-18"), Cell::Number(0.5), Cell::Empty, t("Ada")],
-                vec![t("Build"), t("2026-11-23"), t("2026-11-27"), Cell::Number(0.0), t("1"), t("Ada")],
-                vec![Cell::Empty, Cell::Empty, Cell::Empty, Cell::Empty, Cell::Empty, Cell::Empty],
+                vec![
+                    t("Plan"),
+                    t("2026-11-16"),
+                    t("2026-11-18"),
+                    Cell::Number(0.5),
+                    Cell::Empty,
+                    t("Ada"),
+                ],
+                vec![
+                    t("Build"),
+                    t("2026-11-23"),
+                    t("2026-11-27"),
+                    Cell::Number(0.0),
+                    t("1"),
+                    t("Ada"),
+                ],
+                vec![
+                    Cell::Empty,
+                    Cell::Empty,
+                    Cell::Empty,
+                    Cell::Empty,
+                    Cell::Empty,
+                    Cell::Empty,
+                ],
             ],
         };
         let r = project_from_tables(&table, None, ProjectInfo::default(), "x", d(1, 1)).unwrap();
@@ -845,7 +1010,10 @@ mod tests {
 
     #[test]
     fn missing_name_column_is_an_error() {
-        let table = Table { headers: vec!["Start".into()], rows: vec![] };
+        let table = Table {
+            headers: vec!["Start".into()],
+            rows: vec![],
+        };
         assert!(matches!(
             project_from_tables(&table, None, ProjectInfo::default(), "x", d(1, 1)),
             Err(IoError::MissingColumn("Name"))

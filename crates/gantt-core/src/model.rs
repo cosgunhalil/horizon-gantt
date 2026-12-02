@@ -263,7 +263,10 @@ impl Project {
         if data.tasks.iter().any(|t| t.percent_complete > 100) {
             return Err(ModelError::InvalidPercent);
         }
-        let project = Self { index: HashMap::new(), data };
+        let project = Self {
+            index: HashMap::new(),
+            data,
+        };
         let mut project = project;
         project.rebuild_index();
         project.check_outline()?;
@@ -375,11 +378,7 @@ impl Project {
                     counters.push(0);
                 }
                 counters[lvl] += 1;
-                counters
-                    .iter()
-                    .map(u32::to_string)
-                    .collect::<Vec<_>>()
-                    .join(".")
+                counters.iter().map(u32::to_string).collect::<Vec<_>>().join(".")
             })
             .collect()
     }

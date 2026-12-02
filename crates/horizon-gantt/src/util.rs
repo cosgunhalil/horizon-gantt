@@ -129,7 +129,12 @@ pub fn date_picker(ui: &mut Ui, id_salt: &str, date: NaiveDate) -> Option<NaiveD
 
 /// A `DragValue` that only reports a value once the user has finished dragging or
 /// typing, so one gesture becomes one undo step.
-pub fn buffered_drag<T>(ui: &mut Ui, id: Id, current: T, build: impl FnOnce(DragValue<'_>) -> DragValue<'_>) -> Option<T>
+pub fn buffered_drag<T>(
+    ui: &mut Ui,
+    id: Id,
+    current: T,
+    build: impl FnOnce(DragValue<'_>) -> DragValue<'_>,
+) -> Option<T>
 where
     T: egui::emath::Numeric + Default + Send + Sync + 'static,
 {

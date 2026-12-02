@@ -6,11 +6,11 @@
 
 use chrono::{Datelike, Months, NaiveDate, TimeDelta};
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, FontId, Id, LayerId, Order, Painter, Pos2, Rect, Sense, Shape,
-    Stroke, StrokeKind, TextEdit, Ui, pos2, vec2,
+    self, Align2, Color32, CursorIcon, FontId, Id, LayerId, Order, Painter, Pos2, Rect, Sense, Shape, Stroke,
+    StrokeKind, TextEdit, Ui, pos2, vec2,
 };
-use gantt_core::model::{LinkKind, ScheduleMode, TaskId};
 use gantt_core::Document;
+use gantt_core::model::{LinkKind, ScheduleMode, TaskId};
 
 use crate::i18n::tr;
 use crate::state::{Action, Column, Derived, Selection, ViewState};
@@ -79,13 +79,33 @@ enum BarZone {
 enum Drag {
     /// `origin` is where the press started; `last` the latest pointer position
     /// (egui no longer reports the drag distance on the frame the button is released).
-    Bar { task: TaskId, zone: BarZone, x0: f32, x1: f32, start: NaiveDate, origin: Pos2, last: Pos2 },
-    Pan { scroll_x: f64, scroll_y: f32 },
-    VScroll { scroll_y: f32 },
-    HScroll { scroll_x: f64 },
-    Splitter { width: f32 },
+    Bar {
+        task: TaskId,
+        zone: BarZone,
+        x0: f32,
+        x1: f32,
+        start: NaiveDate,
+        origin: Pos2,
+        last: Pos2,
+    },
+    Pan {
+        scroll_x: f64,
+        scroll_y: f32,
+    },
+    VScroll {
+        scroll_y: f32,
+    },
+    HScroll {
+        scroll_x: f64,
+    },
+    Splitter {
+        width: f32,
+    },
     /// Reordering rows in the grid.
-    Row { task: TaskId, last: Pos2 },
+    Row {
+        task: TaskId,
+        last: Pos2,
+    },
 }
 
 #[derive(Default)]
@@ -179,7 +199,11 @@ fn unit_label(d: NaiveDate, u: Unit, width: f32, top: bool) -> String {
         Unit::Week => String::new(),
         Unit::Month if top || width >= 90.0 => format!("{} {}", month_long(d.month()), d.year()),
         Unit::Month if width >= 26.0 => month_short(d.month()).to_string(),
-        Unit::Month if width >= 9.0 => month_short(d.month()).chars().next().map(String::from).unwrap_or_default(),
+        Unit::Month if width >= 9.0 => month_short(d.month())
+            .chars()
+            .next()
+            .map(String::from)
+            .unwrap_or_default(),
         Unit::Month => String::new(),
         Unit::Quarter if top => format!("Q{} {}", d.month0() / 3 + 1, d.year()),
         Unit::Quarter if width >= 18.0 => format!("Q{}", d.month0() / 3 + 1),
@@ -206,8 +230,14 @@ impl Layout {
         let body_top = full.top() + HEADER_H;
         let gw = grid_width.clamp(120.0, (full.width() - 160.0).max(120.0));
         let grid = Rect::from_min_max(full.min, pos2(full.left() + gw, bottom));
-        let splitter = Rect::from_min_max(pos2(grid.right(), full.top()), pos2(grid.right() + SPLITTER, full.bottom()));
-        let tl = Rect::from_min_max(pos2(splitter.right(), full.top()), pos2(full.right() - SCROLLBAR, bottom));
+        let splitter = Rect::from_min_max(
+            pos2(grid.right(), full.top()),
+            pos2(grid.right() + SPLITTER, full.bottom()),
+        );
+        let tl = Rect::from_min_max(
+            pos2(splitter.right(), full.top()),
+            pos2(full.right() - SCROLLBAR, bottom),
+        );
         Self {
             full,
             grid,
@@ -297,7 +327,17 @@ pub fn show(ui: &mut Ui, cx: &ChartCtx<'_>, view: &mut ViewState, st: &mut Chart
     painter.rect_filled(full, 0.0, pal.grid_bg);
 
     draw_grid(&painter.with_clip_rect(lay.grid), cx, &lay, view, first_row, last_row);
-    draw_timeline(ui, &painter.with_clip_rect(lay.tl), cx, &lay, view, geo, first_row, last_row, st);
+    draw_timeline(
+        ui,
+        &painter.with_clip_rect(lay.tl),
+        cx,
+        &lay,
+        view,
+        geo,
+        first_row,
+        last_row,
+        st,
+    );
 
     // ---- splitter ----
     let split = ui.interact(lay.splitter, Id::unique("chart-splitter"), Sense::drag());
@@ -305,7 +345,9 @@ pub fn show(ui: &mut Ui, cx: &ChartCtx<'_>, view: &mut ViewState, st: &mut Chart
         ui.ctx().set_cursor_icon(CursorIcon::ResizeColumn);
     }
     if split.drag_started() {
-        st.drag = Some(Drag::Splitter { width: lay.grid.width() });
+        st.drag = Some(Drag::Splitter {
+            width: lay.grid.width(),
+        });
     }
     if let (Some(Drag::Splitter { width }), Some(d)) = (st.drag, split.total_drag_delta()) {
         view.grid_width = (width + d.x).max(120.0);
@@ -351,11 +393,23 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
     for col in columns() {
         let r = Rect::from_min_size(pos2(x, header.top()), vec2(col.width, HEADER_H));
         let cp = p.with_clip_rect(r.intersect(lay.grid));
-        cp.text(r.left_center() + vec2(6.0, 0.0), Align2::LEFT_CENTER, col.title, font.clone(), pal.header_text);
+        cp.text(
+            r.left_center() + vec2(6.0, 0.0),
+            Align2::LEFT_CENTER,
+            col.title,
+            font.clone(),
+            pal.header_text,
+        );
         x += col.width;
-        p.line_segment([pos2(x, header.top()), pos2(x, lay.grid.bottom())], Stroke::new(1.0, pal.grid_line));
+        p.line_segment(
+            [pos2(x, header.top()), pos2(x, lay.grid.bottom())],
+            Stroke::new(1.0, pal.grid_line),
+        );
     }
-    p.line_segment([header.left_bottom(), header.right_bottom()], Stroke::new(1.0, pal.grid_line));
+    p.line_segment(
+        [header.left_bottom(), header.right_bottom()],
+        Stroke::new(1.0, pal.grid_line),
+    );
 
     let body = p.with_clip_rect(lay.grid_body);
     for r in first..=last {
@@ -378,7 +432,10 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
         } else if r % 2 == 1 {
             body.rect_filled(row_rect, 0.0, pal.row_alt);
         }
-        body.line_segment([row_rect.left_bottom(), row_rect.right_bottom()], Stroke::new(1.0, pal.grid_line));
+        body.line_segment(
+            [row_rect.left_bottom(), row_rect.right_bottom()],
+            Stroke::new(1.0, pal.grid_line),
+        );
 
         let summary = project.is_summary(pos);
         let t = &times[pos];
@@ -391,7 +448,13 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
             let text: String = match col.column {
                 Column::Id => {
                     if cx.derived.overallocated.contains(&task.id) {
-                        cp.text(cell.left_center() + vec2(5.0, 0.0), Align2::LEFT_CENTER, "!", font.clone(), pal.warning);
+                        cp.text(
+                            cell.left_center() + vec2(5.0, 0.0),
+                            Align2::LEFT_CENTER,
+                            "!",
+                            font.clone(),
+                            pal.warning,
+                        );
                     }
                     color = pal.weak_text;
                     (pos + 1).to_string()
@@ -399,18 +462,39 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
                 Column::Name => {
                     let indent = task.level as f32 * INDENT;
                     if summary {
-                        draw_toggle(&cp, pos2(cell.left() + 6.0 + indent + 5.0, cell.center().y), task.collapsed, pal.text);
+                        draw_toggle(
+                            &cp,
+                            pos2(cell.left() + 6.0 + indent + 5.0, cell.center().y),
+                            task.collapsed,
+                            pal.text,
+                        );
                     }
                     let tx = cell.left() + 6.0 + indent + INDENT;
-                    let name_font = if summary { FontId::proportional(13.5) } else { font.clone() };
+                    let name_font = if summary {
+                        FontId::proportional(13.5)
+                    } else {
+                        font.clone()
+                    };
                     if task.mode == ScheduleMode::Manual && !summary {
                         // Pin marker for manually scheduled tasks.
                         let c = pos2(tx + 3.0, cell.center().y - 2.0);
                         cp.circle_filled(c, 3.0, pal.bar_manual);
                         cp.line_segment([c, c + vec2(0.0, 7.0)], Stroke::new(1.2, pal.bar_manual));
-                        cp.text(pos2(tx + 12.0, cell.center().y), Align2::LEFT_CENTER, &task.name, name_font, pal.text);
+                        cp.text(
+                            pos2(tx + 12.0, cell.center().y),
+                            Align2::LEFT_CENTER,
+                            &task.name,
+                            name_font,
+                            pal.text,
+                        );
                     } else {
-                        cp.text(pos2(tx, cell.center().y), Align2::LEFT_CENTER, &task.name, name_font, pal.text);
+                        cp.text(
+                            pos2(tx, cell.center().y),
+                            Align2::LEFT_CENTER,
+                            &task.name,
+                            name_font,
+                            pal.text,
+                        );
                     }
                     continue;
                 }
@@ -428,12 +512,28 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
                 Column::Resources => cx.derived.res_text[pos].clone(),
             };
             if summary {
-                color = if col.column == Column::Id { pal.weak_text } else { pal.text };
+                color = if col.column == Column::Id {
+                    pal.weak_text
+                } else {
+                    pal.text
+                };
             }
             if col.right_align {
-                cp.text(cell.right_center() - vec2(6.0, 0.0), Align2::RIGHT_CENTER, text, font.clone(), color);
+                cp.text(
+                    cell.right_center() - vec2(6.0, 0.0),
+                    Align2::RIGHT_CENTER,
+                    text,
+                    font.clone(),
+                    color,
+                );
             } else {
-                cp.text(cell.left_center() + vec2(6.0, 0.0), Align2::LEFT_CENTER, text, font.clone(), color);
+                cp.text(
+                    cell.left_center() + vec2(6.0, 0.0),
+                    Align2::LEFT_CENTER,
+                    text,
+                    font.clone(),
+                    color,
+                );
             }
         }
     }
@@ -502,7 +602,10 @@ fn grid_interaction(
                     }
                 }
                 if resp.drag_started() && !on_toggle {
-                    st.drag = Some(Drag::Row { task: task.id, last: pos });
+                    st.drag = Some(Drag::Row {
+                        task: task.id,
+                        last: pos,
+                    });
                     if !cx.selection.contains(task.id) {
                         actions.push(Action::SelectOnly(task.id));
                     }
@@ -510,18 +613,20 @@ fn grid_interaction(
                 if resp.secondary_clicked() && !cx.selection.contains(task.id) {
                     actions.push(Action::SelectOnly(task.id));
                 }
-                if resp.double_clicked() && !on_toggle
-                    && let Some((column, _)) = column_at(lay, pos.x) {
-                        let calc = summary && matches!(column, Column::Duration | Column::Start | Column::Percent);
-                        if column.editable() && !calc {
-                            st.editing = Some(CellEdit {
-                                task: task.id,
-                                column,
-                                text: cell_text(cx, task_pos, column),
-                                focus_requested: true,
-                            });
-                        }
+                if resp.double_clicked()
+                    && !on_toggle
+                    && let Some((column, _)) = column_at(lay, pos.x)
+                {
+                    let calc = summary && matches!(column, Column::Duration | Column::Start | Column::Percent);
+                    if column.editable() && !calc {
+                        st.editing = Some(CellEdit {
+                            task: task.id,
+                            column,
+                            text: cell_text(cx, task_pos, column),
+                            focus_requested: true,
+                        });
                     }
+                }
             }
             None if r == cx.derived.visible.len() && resp.double_clicked() => {
                 actions.push(Action::InsertTaskAt(cx.doc.project().tasks.len()));
@@ -550,12 +655,31 @@ pub fn task_context_menu(ui: &mut Ui, has_selection: bool, actions: &mut Vec<Act
     item(ui, tr("Move down"), "Alt+Shift+↓", has_selection, Action::MoveDown);
     ui.separator();
     item(ui, tr("Link tasks"), "Ctrl+F2", has_selection, Action::LinkSelected);
-    item(ui, tr("Unlink tasks"), "Ctrl+Shift+F2", has_selection, Action::UnlinkSelected);
+    item(
+        ui,
+        tr("Unlink tasks"),
+        "Ctrl+Shift+F2",
+        has_selection,
+        Action::UnlinkSelected,
+    );
     ui.separator();
-    item(ui, tr("Scroll to task"), "Ctrl+Shift+F5", has_selection, Action::ScrollToSelection);
+    item(
+        ui,
+        tr("Scroll to task"),
+        "Ctrl+Shift+F5",
+        has_selection,
+        Action::ScrollToSelection,
+    );
 }
 
-fn cell_editor(ui: &mut Ui, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, st: &mut ChartState, actions: &mut Vec<Action>) {
+fn cell_editor(
+    ui: &mut Ui,
+    cx: &ChartCtx<'_>,
+    lay: &Layout,
+    view: &ViewState,
+    st: &mut ChartState,
+    actions: &mut Vec<Action>,
+) {
     let Some(edit) = st.editing.as_mut() else { return };
     let project = cx.doc.project();
     let Some(pos) = project.position(edit.task) else {
@@ -626,7 +750,11 @@ fn bar_geo(cx: &ChartCtx<'_>, geo: Geo, pos: usize, row_top: f32, row_h: f32, ba
     let h = (row_h * 0.5).round();
     let yc = row_top + row_h / 2.0 - if baseline { 3.0 } else { 0.0 };
     let x0 = geo.x(t.start);
-    let x1 = if milestone { x0 } else { geo.x(t.finish + TimeDelta::days(1)) };
+    let x1 = if milestone {
+        x0
+    } else {
+        geo.x(t.finish + TimeDelta::days(1))
+    };
     BarGeo {
         x0,
         x1,
@@ -642,7 +770,10 @@ impl BarGeo {
         if self.milestone {
             Rect::from_center_size(pos2(self.x0, self.yc), vec2(self.h + 4.0, self.h + 4.0))
         } else {
-            Rect::from_min_max(pos2(self.x0, self.yc - self.h / 2.0), pos2(self.x1.max(self.x0 + 2.0), self.yc + self.h / 2.0))
+            Rect::from_min_max(
+                pos2(self.x0, self.yc - self.h / 2.0),
+                pos2(self.x1.max(self.x0 + 2.0), self.yc + self.h / 2.0),
+            )
         }
     }
 
@@ -678,7 +809,10 @@ fn draw_timeline(
         let mut d = first_date;
         while d <= last_date {
             if !project.calendar.is_working(d) {
-                let r = Rect::from_min_max(pos2(geo.x(d), lay.tl_body.top()), pos2(geo.x(d + TimeDelta::days(1)), lay.tl_body.bottom()));
+                let r = Rect::from_min_max(
+                    pos2(geo.x(d), lay.tl_body.top()),
+                    pos2(geo.x(d + TimeDelta::days(1)), lay.tl_body.bottom()),
+                );
                 body.rect_filled(r, 0.0, pal.nonworking);
             }
             d += TimeDelta::days(1);
@@ -688,49 +822,75 @@ fn draw_timeline(
     // header (two tiers) and vertical grid lines
     p.rect_filled(lay.tl_header, 0.0, pal.header_bg);
     let mid = lay.tl_header.top() + HEADER_H / 2.0;
-    for (unit, y0, y1, top) in [(top_u, lay.tl_header.top(), mid, true), (bottom_u, mid, lay.tl_header.bottom(), false)] {
+    for (unit, y0, y1, top) in [
+        (top_u, lay.tl_header.top(), mid, true),
+        (bottom_u, mid, lay.tl_header.bottom(), false),
+    ] {
         let mut d = unit_floor(first_date, unit);
         while geo.x(d) < lay.tl.right() {
             let nd = unit_next(d, unit);
             let (xa, xb) = (geo.x(d), geo.x(nd));
             p.line_segment([pos2(xa, y0), pos2(xa, y1)], Stroke::new(1.0, pal.grid_line));
             if !top && xb - xa >= 6.0 {
-                body.line_segment([pos2(xa, lay.tl_body.top()), pos2(xa, lay.tl_body.bottom())], Stroke::new(1.0, pal.grid_line.gamma_multiply(0.6)));
+                body.line_segment(
+                    [pos2(xa, lay.tl_body.top()), pos2(xa, lay.tl_body.bottom())],
+                    Stroke::new(1.0, pal.grid_line.gamma_multiply(0.6)),
+                );
             }
             let label = unit_label(d, unit, xb - xa, top);
             if !label.is_empty() {
                 let lx = xa.max(lay.tl.left()) + 4.0;
                 if xb - lx > 12.0 {
                     let cell = Rect::from_min_max(pos2(xa, y0), pos2(xb, y1));
-                    p.with_clip_rect(cell.intersect(lay.tl)).text(pos2(lx, (y0 + y1) / 2.0), Align2::LEFT_CENTER, label, font.clone(), pal.header_text);
+                    p.with_clip_rect(cell.intersect(lay.tl)).text(
+                        pos2(lx, (y0 + y1) / 2.0),
+                        Align2::LEFT_CENTER,
+                        label,
+                        font.clone(),
+                        pal.header_text,
+                    );
                 }
             }
             d = nd;
         }
     }
-    p.line_segment([pos2(lay.tl.left(), mid), pos2(lay.tl.right(), mid)], Stroke::new(1.0, pal.grid_line));
-    p.line_segment([lay.tl_header.left_bottom(), lay.tl_header.right_bottom()], Stroke::new(1.0, pal.grid_line));
+    p.line_segment(
+        [pos2(lay.tl.left(), mid), pos2(lay.tl.right(), mid)],
+        Stroke::new(1.0, pal.grid_line),
+    );
+    p.line_segment(
+        [lay.tl_header.left_bottom(), lay.tl_header.right_bottom()],
+        Stroke::new(1.0, pal.grid_line),
+    );
 
     // selected rows
     let row_top = |r: usize| lay.tl_body.top() + r as f32 * row_h - view.scroll_y;
     for r in first..=last {
         if let Some(&pos) = cx.derived.visible.get(r)
-            && cx.selection.contains(project.tasks[pos].id) {
-                let rr = Rect::from_min_size(pos2(lay.tl.left(), row_top(r)), vec2(lay.tl.width(), row_h));
-                body.rect_filled(rr, 0.0, pal.row_selected.gamma_multiply(0.55));
-            }
+            && cx.selection.contains(project.tasks[pos].id)
+        {
+            let rr = Rect::from_min_size(pos2(lay.tl.left(), row_top(r)), vec2(lay.tl.width(), row_h));
+            body.rect_filled(rr, 0.0, pal.row_selected.gamma_multiply(0.55));
+        }
     }
 
     // today
     let tx = geo.x(today());
-    body.line_segment([pos2(tx, lay.tl_body.top()), pos2(tx, lay.tl_body.bottom())], Stroke::new(1.5, pal.today));
+    body.line_segment(
+        [pos2(tx, lay.tl_body.top()), pos2(tx, lay.tl_body.bottom())],
+        Stroke::new(1.5, pal.today),
+    );
 
     let baseline = view.baseline_slot.and_then(|s| project.baselines.get(&s));
 
     // dependency links (drawn under the bars)
     for l in &project.links {
-        let (Some(a), Some(b)) = (project.position(l.pred), project.position(l.succ)) else { continue };
-        let (Some(ra), Some(rb)) = (cx.derived.row_of_pos[a], cx.derived.row_of_pos[b]) else { continue };
+        let (Some(a), Some(b)) = (project.position(l.pred), project.position(l.succ)) else {
+            continue;
+        };
+        let (Some(ra), Some(rb)) = (cx.derived.row_of_pos[a], cx.derived.row_of_pos[b]) else {
+            continue;
+        };
         if (ra < first && rb < first) || (ra > last && rb > last) {
             continue;
         }
@@ -738,7 +898,14 @@ fn draw_timeline(
         let gb = bar_geo(cx, geo, b, row_top(rb), row_h, baseline.is_some());
         let from_finish = matches!(l.kind, LinkKind::FinishToStart | LinkKind::FinishToFinish);
         let to_start = matches!(l.kind, LinkKind::FinishToStart | LinkKind::StartToStart);
-        let start = pos2(if from_finish { ga.rect().right() } else { ga.rect().left() }, ga.yc);
+        let start = pos2(
+            if from_finish {
+                ga.rect().right()
+            } else {
+                ga.rect().left()
+            },
+            ga.yc,
+        );
         let end = pos2(if to_start { gb.rect().left() } else { gb.rect().right() }, gb.yc);
         let critical = view.show_critical && sched.times[a].critical && sched.times[b].critical;
         let color = if critical { pal.link_critical } else { pal.link };
@@ -751,7 +918,9 @@ fn draw_timeline(
         .filter(|p| lay.tl_body.contains(*p))
         .and_then(|p| hit_bar(cx, lay, view, geo, p).map(|(pos, _)| pos));
     for r in first..=last {
-        let Some(&pos) = cx.derived.visible.get(r) else { continue };
+        let Some(&pos) = cx.derived.visible.get(r) else {
+            continue;
+        };
         let task = &project.tasks[pos];
         let t = &sched.times[pos];
         let g = bar_geo(cx, geo, pos, row_top(r), row_h, baseline.is_some());
@@ -759,9 +928,17 @@ fn draw_timeline(
 
         if let Some(e) = baseline.and_then(|b| b.entries.get(&task.id)) {
             let bx0 = geo.x(e.start);
-            let bx1 = if e.duration == 0 { bx0 + 2.0 } else { geo.x(e.finish + TimeDelta::days(1)) };
+            let bx1 = if e.duration == 0 {
+                bx0 + 2.0
+            } else {
+                geo.x(e.finish + TimeDelta::days(1))
+            };
             let by = g.yc + g.h / 2.0 + 2.0;
-            body.rect_filled(Rect::from_min_max(pos2(bx0, by), pos2(bx1.max(bx0 + 2.0), by + 4.0)), 1.0, pal.baseline);
+            body.rect_filled(
+                Rect::from_min_max(pos2(bx0, by), pos2(bx1.max(bx0 + 2.0), by + 4.0)),
+                1.0,
+                pal.baseline,
+            );
         }
 
         if g.summary {
@@ -770,7 +947,11 @@ fn draw_timeline(
             body.rect_filled(bar, 0.0, pal.summary);
             if task.percent_complete > 0 {
                 let pw = (g.x1 - g.x0) * f32::from(task.percent_complete) / 100.0;
-                body.rect_filled(Rect::from_min_max(bar.min, pos2(g.x0 + pw, bar.max.y - 3.0)), 0.0, pal.bar);
+                body.rect_filled(
+                    Rect::from_min_max(bar.min, pos2(g.x0 + pw, bar.max.y - 3.0)),
+                    0.0,
+                    pal.bar,
+                );
             }
             for x in [g.x0, g.x1] {
                 let dir = if x == g.x0 { 1.0 } else { -1.0 };
@@ -781,7 +962,13 @@ fn draw_timeline(
                 ));
             }
             if g.x1 - g.x0 > 0.0 {
-                body.text(pos2(g.x1 + 10.0, g.yc), Align2::LEFT_CENTER, &task.name, font.clone(), pal.weak_text);
+                body.text(
+                    pos2(g.x1 + 10.0, g.yc),
+                    Align2::LEFT_CENTER,
+                    &task.name,
+                    font.clone(),
+                    pal.weak_text,
+                );
             }
         } else if g.milestone {
             let c = pos2(g.x0, g.yc);
@@ -793,7 +980,13 @@ fn draw_timeline(
                 Stroke::NONE,
             ));
             let label = format!("{}  {}", task.name, format_date(t.start));
-            body.text(pos2(g.x0 + s + 6.0, g.yc), Align2::LEFT_CENTER, label, font.clone(), pal.weak_text);
+            body.text(
+                pos2(g.x0 + s + 6.0, g.yc),
+                Align2::LEFT_CENTER,
+                label,
+                font.clone(),
+                pal.weak_text,
+            );
         } else {
             let rect = g.rect();
             let (fill, prog) = if critical {
@@ -807,14 +1000,27 @@ fn draw_timeline(
             if task.percent_complete > 0 {
                 let pw = rect.width() * f32::from(task.percent_complete) / 100.0;
                 let pr = Rect::from_min_max(rect.min, pos2(rect.left() + pw, rect.max.y));
-                body.rect_filled(Rect::from_min_max(pr.min + vec2(0.0, rect.height() * 0.3), pr.max - vec2(0.0, rect.height() * 0.3)), 1.0, prog);
+                body.rect_filled(
+                    Rect::from_min_max(
+                        pr.min + vec2(0.0, rect.height() * 0.3),
+                        pr.max - vec2(0.0, rect.height() * 0.3),
+                    ),
+                    1.0,
+                    prog,
+                );
             }
             if task.mode == ScheduleMode::Manual {
                 body.rect_stroke(rect, 3.0, Stroke::new(1.0, prog), StrokeKind::Inside);
             }
             let label = &cx.derived.res_text[pos];
             if !label.is_empty() {
-                body.text(pos2(rect.right() + 6.0, g.yc), Align2::LEFT_CENTER, label, font.clone(), pal.weak_text);
+                body.text(
+                    pos2(rect.right() + 6.0, g.yc),
+                    Align2::LEFT_CENTER,
+                    label,
+                    font.clone(),
+                    pal.weak_text,
+                );
             }
             if hovered_bar == Some(pos) && st.drag.is_none() {
                 body.circle_stroke(g.handle(), 4.5, Stroke::new(1.5, pal.link));
@@ -833,36 +1039,48 @@ fn draw_timeline(
     }
 
     // drag feedback
-    if let Some(Drag::Bar { task, zone, x0, x1, origin, last: now, .. }) = st.drag
+    if let Some(Drag::Bar {
+        task,
+        zone,
+        x0,
+        x1,
+        origin,
+        last: now,
+        ..
+    }) = st.drag
         && let Some(pos) = project.position(task)
-            && let Some(r) = cx.derived.row_of_pos[pos] {
-                let g = bar_geo(cx, geo, pos, row_top(r), row_h, baseline.is_some());
-                let dx = now.x - origin.x;
-                match zone {
-                    BarZone::Body => {
-                        let snap = (f64::from(dx) / view.px_per_day).round() as f32 * view.px_per_day as f32;
-                        let rect = Rect::from_min_max(pos2(x0 + snap, g.yc - g.h / 2.0), pos2(x1.max(x0 + g.h) + snap, g.yc + g.h / 2.0));
-                        body.rect_filled(rect, 3.0, pal.drag_ghost);
-                        tooltip_text(ui, now, &format_date(geo.date_at(x0 + snap + 1.0)));
-                    }
-                    BarZone::ResizeStart => {
-                        let start = snap_x(geo, x0 + dx).min(x1 - view.px_per_day as f32);
-                        let rect = Rect::from_min_max(pos2(start, g.yc - g.h / 2.0), pos2(x1, g.yc + g.h / 2.0));
-                        body.rect_filled(rect, 3.0, pal.drag_ghost);
-                        tooltip_text(ui, now, &format_date(geo.date_at(start + 1.0)));
-                    }
-                    BarZone::ResizeEnd => {
-                        let end = snap_x(geo, x1 + dx).max(x0 + view.px_per_day as f32);
-                        let rect = Rect::from_min_max(pos2(x0, g.yc - g.h / 2.0), pos2(end, g.yc + g.h / 2.0));
-                        body.rect_filled(rect, 3.0, pal.drag_ghost);
-                        tooltip_text(ui, now, &format_date(geo.date_at(end - 1.0)));
-                    }
-                    BarZone::LinkHandle => {
-                        body.line_segment([g.handle(), now], Stroke::new(1.5, pal.link));
-                        body.circle_filled(now, 3.0, pal.link);
-                    }
-                }
+        && let Some(r) = cx.derived.row_of_pos[pos]
+    {
+        let g = bar_geo(cx, geo, pos, row_top(r), row_h, baseline.is_some());
+        let dx = now.x - origin.x;
+        match zone {
+            BarZone::Body => {
+                let snap = (f64::from(dx) / view.px_per_day).round() as f32 * view.px_per_day as f32;
+                let rect = Rect::from_min_max(
+                    pos2(x0 + snap, g.yc - g.h / 2.0),
+                    pos2(x1.max(x0 + g.h) + snap, g.yc + g.h / 2.0),
+                );
+                body.rect_filled(rect, 3.0, pal.drag_ghost);
+                tooltip_text(ui, now, &format_date(geo.date_at(x0 + snap + 1.0)));
             }
+            BarZone::ResizeStart => {
+                let start = snap_x(geo, x0 + dx).min(x1 - view.px_per_day as f32);
+                let rect = Rect::from_min_max(pos2(start, g.yc - g.h / 2.0), pos2(x1, g.yc + g.h / 2.0));
+                body.rect_filled(rect, 3.0, pal.drag_ghost);
+                tooltip_text(ui, now, &format_date(geo.date_at(start + 1.0)));
+            }
+            BarZone::ResizeEnd => {
+                let end = snap_x(geo, x1 + dx).max(x0 + view.px_per_day as f32);
+                let rect = Rect::from_min_max(pos2(x0, g.yc - g.h / 2.0), pos2(end, g.yc + g.h / 2.0));
+                body.rect_filled(rect, 3.0, pal.drag_ghost);
+                tooltip_text(ui, now, &format_date(geo.date_at(end - 1.0)));
+            }
+            BarZone::LinkHandle => {
+                body.line_segment([g.handle(), now], Stroke::new(1.5, pal.link));
+                body.circle_filled(now, 3.0, pal.link);
+            }
+        }
+    }
 }
 
 /// Where a dragged row would land with the pointer at `y`: the gap (in visible
@@ -873,7 +1091,9 @@ fn row_drop(cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, task: TaskId, y: 
     let from = project.position(task)?;
     let end = project.subtree_end(from);
     let visible = &cx.derived.visible;
-    let gap = ((y - lay.grid_body.top() + view.scroll_y) / view.row_height).round().clamp(0.0, visible.len() as f32) as usize;
+    let gap = ((y - lay.grid_body.top() + view.scroll_y) / view.row_height)
+        .round()
+        .clamp(0.0, visible.len() as f32) as usize;
     let before = visible.get(gap).copied().unwrap_or(project.tasks.len());
     let level = project.tasks.get(before).map_or(0, |t| t.level);
     let inside = before > from && before < end;
@@ -882,8 +1102,17 @@ fn row_drop(cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, task: TaskId, y: 
 }
 
 /// Drag-and-drop reordering of grid rows: a marker line shows where the row lands.
-fn row_drag(ui: &mut Ui, cx: &ChartCtx<'_>, lay: &Layout, view: &mut ViewState, st: &mut ChartState, actions: &mut Vec<Action>) {
-    let Some(Drag::Row { task, last }) = &mut st.drag else { return };
+fn row_drag(
+    ui: &mut Ui,
+    cx: &ChartCtx<'_>,
+    lay: &Layout,
+    view: &mut ViewState,
+    st: &mut ChartState,
+    actions: &mut Vec<Action>,
+) {
+    let Some(Drag::Row { task, last }) = &mut st.drag else {
+        return;
+    };
     let task = *task;
     let (pos, down) = ui.input(|i| (i.pointer.interact_pos(), i.pointer.primary_down()));
     if let Some(p) = pos {
@@ -911,7 +1140,9 @@ fn row_drag(ui: &mut Ui, cx: &ChartCtx<'_>, lay: &Layout, view: &mut ViewState, 
         view.scroll_y = (view.scroll_y + step).max(0.0);
         ui.ctx().request_repaint();
     }
-    let Some(name) = cx.doc.project().task(task).map(|t| t.name.clone()) else { return };
+    let Some(name) = cx.doc.project().task(task).map(|t| t.name.clone()) else {
+        return;
+    };
     if let Some((gap, _, level)) = row_drop(cx, lay, view, task, p.y) {
         let y = lay.grid_body.top() + gap as f32 * view.row_height - view.scroll_y;
         let x = lay.grid.left() + 42.0 + 6.0 + level as f32 * INDENT;
@@ -950,14 +1181,20 @@ fn draw_link(p: &Painter, a: Pos2, b: Pos2, from_finish: bool, to_start: bool, d
     p.add(Shape::line(pts, stroke));
     let s = 4.0;
     p.add(Shape::convex_polygon(
-        vec![tip, pos2(tip.x - entry * s * 1.4, tip.y - s), pos2(tip.x - entry * s * 1.4, tip.y + s)],
+        vec![
+            tip,
+            pos2(tip.x - entry * s * 1.4, tip.y - s),
+            pos2(tip.x - entry * s * 1.4, tip.y + s),
+        ],
         color,
         Stroke::NONE,
     ));
 }
 
 fn tooltip_text(ui: &Ui, at: Pos2, text: &str) {
-    let painter = ui.ctx().layer_painter(LayerId::new(Order::Tooltip, Id::unique("chart-drag-tip")));
+    let painter = ui
+        .ctx()
+        .layer_painter(LayerId::new(Order::Tooltip, Id::unique("chart-drag-tip")));
     let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(12.0), ui.visuals().text_color());
     let rect = Rect::from_min_size(at + vec2(14.0, 14.0), galley.size() + vec2(12.0, 8.0));
     painter.rect_filled(rect, 4.0, ui.visuals().window_fill);
@@ -972,7 +1209,9 @@ fn hit_bar(cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, geo: Geo, p: Pos2)
     }
     let pos = *cx.derived.visible.get(r as usize)?;
     let row_top = lay.tl_body.top() + r * view.row_height - view.scroll_y;
-    let baseline = view.baseline_slot.is_some_and(|s| cx.doc.project().baselines.contains_key(&s));
+    let baseline = view
+        .baseline_slot
+        .is_some_and(|s| cx.doc.project().baselines.contains_key(&s));
     let g = bar_geo(cx, geo, pos, row_top, view.row_height, baseline);
     let rect = g.rect();
     if !g.summary && g.handle().distance(p) <= 7.0 {
@@ -1004,9 +1243,10 @@ fn timeline_interaction(
         });
     }
     if let (Some(Drag::Pan { scroll_x, .. }), Some(d)) = (st.drag, header.total_drag_delta())
-        && header.dragged() {
-            view.scroll_x = scroll_x - f64::from(d.x);
-        }
+        && header.dragged()
+    {
+        view.scroll_x = scroll_x - f64::from(d.x);
+    }
 
     let resp = ui.interact(lay.tl_body, Id::unique("chart-timeline"), Sense::click_and_drag());
     let project = cx.doc.project();
@@ -1014,15 +1254,16 @@ fn timeline_interaction(
     // cursor + tooltip on hover
     if let Some(hp) = resp.hover_pos()
         && st.drag.is_none()
-            && let Some((pos, zone)) = hit_bar(cx, lay, view, geo, hp) {
-                ui.ctx().set_cursor_icon(match zone {
-                    BarZone::ResizeStart | BarZone::ResizeEnd => CursorIcon::ResizeHorizontal,
-                    BarZone::LinkHandle => CursorIcon::Crosshair,
-                    BarZone::Body if project.is_summary(pos) => CursorIcon::Default,
-                    BarZone::Body => CursorIcon::Grab,
-                });
-                bar_tooltip(ui, cx, pos, hp);
-            }
+        && let Some((pos, zone)) = hit_bar(cx, lay, view, geo, hp)
+    {
+        ui.ctx().set_cursor_icon(match zone {
+            BarZone::ResizeStart | BarZone::ResizeEnd => CursorIcon::ResizeHorizontal,
+            BarZone::LinkHandle => CursorIcon::Crosshair,
+            BarZone::Body if project.is_summary(pos) => CursorIcon::Default,
+            BarZone::Body => CursorIcon::Grab,
+        });
+        bar_tooltip(ui, cx, pos, hp);
+    }
 
     if resp.drag_started() {
         let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or_default();
@@ -1069,7 +1310,16 @@ fn timeline_interaction(
         _ => {}
     }
     if resp.drag_stopped() {
-        if let Some(Drag::Bar { task, zone, x0, x1, start, origin, last }) = st.drag {
+        if let Some(Drag::Bar {
+            task,
+            zone,
+            x0,
+            x1,
+            start,
+            origin,
+            last,
+        }) = st.drag
+        {
             let end_pos = resp.interact_pointer_pos().unwrap_or(last);
             let d = end_pos - origin;
             match zone {
@@ -1095,17 +1345,18 @@ fn timeline_interaction(
                 BarZone::LinkHandle => {
                     let r = ((end_pos.y - lay.tl_body.top() + view.scroll_y) / view.row_height).floor();
                     if r >= 0.0
-                        && let Some(&target) = cx.derived.visible.get(r as usize) {
-                            let succ = project.tasks[target].id;
-                            if succ != task {
-                                actions.push(Action::AddLink {
-                                    pred: task,
-                                    succ,
-                                    kind: LinkKind::FinishToStart,
-                                    lag: 0,
-                                });
-                            }
+                        && let Some(&target) = cx.derived.visible.get(r as usize)
+                    {
+                        let succ = project.tasks[target].id;
+                        if succ != task {
+                            actions.push(Action::AddLink {
+                                pred: task,
+                                succ,
+                                kind: LinkKind::FinishToStart,
+                                lag: 0,
+                            });
                         }
+                    }
                 }
             }
         }
@@ -1113,22 +1364,23 @@ fn timeline_interaction(
     }
 
     if (resp.clicked() || resp.secondary_clicked())
-        && let Some(p) = resp.interact_pointer_pos() {
-            let r = ((p.y - lay.tl_body.top() + view.scroll_y) / view.row_height).floor();
-            if let Some(&pos) = (r >= 0.0).then(|| cx.derived.visible.get(r as usize)).flatten() {
-                let id = project.tasks[pos].id;
-                if resp.clicked() {
-                    let mods = ui.input(|i| i.modifiers);
-                    actions.push(Action::Select {
-                        task: id,
-                        ctrl: mods.command,
-                        shift: mods.shift,
-                    });
-                } else if !cx.selection.contains(id) {
-                    actions.push(Action::SelectOnly(id));
-                }
+        && let Some(p) = resp.interact_pointer_pos()
+    {
+        let r = ((p.y - lay.tl_body.top() + view.scroll_y) / view.row_height).floor();
+        if let Some(&pos) = (r >= 0.0).then(|| cx.derived.visible.get(r as usize)).flatten() {
+            let id = project.tasks[pos].id;
+            if resp.clicked() {
+                let mods = ui.input(|i| i.modifiers);
+                actions.push(Action::Select {
+                    task: id,
+                    ctrl: mods.command,
+                    shift: mods.shift,
+                });
+            } else if !cx.selection.contains(id) {
+                actions.push(Action::SelectOnly(id));
             }
         }
+    }
     resp.context_menu(|ui| task_context_menu(ui, !cx.selection.tasks.is_empty(), actions));
 }
 
@@ -1167,12 +1419,18 @@ fn scrollbars(
     p.rect_filled(lay.vscroll, 0.0, pal.header_bg);
     p.rect_filled(lay.hscroll, 0.0, pal.header_bg);
     p.rect_filled(
-        Rect::from_min_max(pos2(lay.vscroll.left(), lay.full.top()), pos2(lay.full.right(), lay.vscroll.top())),
+        Rect::from_min_max(
+            pos2(lay.vscroll.left(), lay.full.top()),
+            pos2(lay.full.right(), lay.vscroll.top()),
+        ),
         0.0,
         pal.header_bg,
     );
     p.rect_filled(
-        Rect::from_min_max(pos2(lay.full.left(), lay.hscroll.top()), lay.hscroll.left_bottom() + vec2(0.0, 0.0)),
+        Rect::from_min_max(
+            pos2(lay.full.left(), lay.hscroll.top()),
+            lay.hscroll.left_bottom() + vec2(0.0, 0.0),
+        ),
         0.0,
         pal.header_bg,
     );
@@ -1188,16 +1446,19 @@ fn scrollbars(
         p.rect_filled(thumb, 4.0, thumb_color);
         let resp = ui.interact(lay.vscroll, Id::unique("chart-vscroll"), Sense::click_and_drag());
         if resp.drag_started() {
-            st.drag = Some(Drag::VScroll { scroll_y: view.scroll_y });
+            st.drag = Some(Drag::VScroll {
+                scroll_y: view.scroll_y,
+            });
         }
         if let (Some(Drag::VScroll { scroll_y }), Some(d)) = (st.drag, resp.total_drag_delta()) {
             view.scroll_y = (scroll_y + d.y * max_scroll_y / free).clamp(0.0, max_scroll_y);
         }
         if resp.clicked()
-            && let Some(pp) = resp.interact_pointer_pos() {
-                let page = if pp.y < thumb.top() { -body_h } else { body_h };
-                view.scroll_y = (view.scroll_y + page).clamp(0.0, max_scroll_y);
-            }
+            && let Some(pp) = resp.interact_pointer_pos()
+        {
+            let page = if pp.y < thumb.top() { -body_h } else { body_h };
+            view.scroll_y = (view.scroll_y + page).clamp(0.0, max_scroll_y);
+        }
     }
 
     // horizontal: range covers the project plus margins and the current view
@@ -1208,22 +1469,30 @@ fn scrollbars(
     let hi = (world_x(sched.project_finish, ppd) + 120.0 * ppd).max(view.scroll_x + tl_w);
     let track = lay.hscroll.shrink(2.0);
     let span = (hi - lo).max(1.0);
-    let thumb_w = ((f64::from(track.width()) * tl_w / span) as f32).max(24.0).min(track.width());
+    let thumb_w = ((f64::from(track.width()) * tl_w / span) as f32)
+        .max(24.0)
+        .min(track.width());
     let free = (track.width() - thumb_w).max(1.0);
     let frac = ((view.scroll_x - lo) / (span - tl_w).max(1.0)) as f32;
-    let thumb = Rect::from_min_size(pos2(track.left() + free * frac.clamp(0.0, 1.0), track.top()), vec2(thumb_w, track.height()));
+    let thumb = Rect::from_min_size(
+        pos2(track.left() + free * frac.clamp(0.0, 1.0), track.top()),
+        vec2(thumb_w, track.height()),
+    );
     p.rect_filled(thumb, 4.0, thumb_color);
     let resp = ui.interact(lay.hscroll, Id::unique("chart-hscroll"), Sense::click_and_drag());
     if resp.drag_started() {
-        st.drag = Some(Drag::HScroll { scroll_x: view.scroll_x });
+        st.drag = Some(Drag::HScroll {
+            scroll_x: view.scroll_x,
+        });
     }
     if let (Some(Drag::HScroll { scroll_x }), Some(d)) = (st.drag, resp.total_drag_delta()) {
         view.scroll_x = scroll_x + f64::from(d.x) * (span - tl_w).max(1.0) / f64::from(free);
     }
     if resp.clicked()
-        && let Some(pp) = resp.interact_pointer_pos() {
-            view.scroll_x += if pp.x < thumb.left() { -tl_w * 0.8 } else { tl_w * 0.8 };
-        }
+        && let Some(pp) = resp.interact_pointer_pos()
+    {
+        view.scroll_x += if pp.x < thumb.left() { -tl_w * 0.8 } else { tl_w * 0.8 };
+    }
 }
 
 #[cfg(test)]
@@ -1253,7 +1522,12 @@ mod tests {
                     details::show(ui, doc, derived, selection.single(), &mut tab, palette, &mut actions);
                 });
                 egui::CentralPanel::no_frame().show(ui, |ui| {
-                    let cx = ChartCtx { doc, derived, selection, palette };
+                    let cx = ChartCtx {
+                        doc,
+                        derived,
+                        selection,
+                        palette,
+                    };
                     show(ui, &cx, &mut view, &mut st, &mut actions);
                 });
             });
@@ -1262,7 +1536,10 @@ mod tests {
     }
 
     fn empty() -> Document {
-        Document::new(Project::new("Untitled project", NaiveDate::from_ymd_opt(2026, 12, 7).unwrap()))
+        Document::new(Project::new(
+            "Untitled project",
+            NaiveDate::from_ymd_opt(2026, 12, 7).unwrap(),
+        ))
     }
 
     #[test]
@@ -1325,7 +1602,12 @@ mod tests {
             let out = ctx.run_ui(input, |ui| {
                 let palette = Palette::for_visuals(ui.visuals());
                 egui::CentralPanel::no_frame().show(ui, |ui| {
-                    let cx = ChartCtx { doc, derived: &derived, selection: &selection, palette };
+                    let cx = ChartCtx {
+                        doc,
+                        derived: &derived,
+                        selection: &selection,
+                        palette,
+                    };
                     show(ui, &cx, view, &mut st, &mut actions);
                 });
             });
@@ -1345,7 +1627,11 @@ mod tests {
         assert_eq!(start, NaiveDate::from_ymd_opt(2026, 12, 7).unwrap());
         view.scroll_x = world_x(start, view.px_per_day) - 200.0;
         let lay = Layout::new(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0)), view.grid_width);
-        let geo = Geo { left: lay.tl.left(), scroll_x: view.scroll_x, ppd: view.px_per_day };
+        let geo = Geo {
+            left: lay.tl.left(),
+            scroll_x: view.scroll_x,
+            ppd: view.px_per_day,
+        };
         let x0 = geo.x(start);
         let x1 = geo.x(doc.schedule().times[0].finish + TimeDelta::days(1));
         let yc = lay.tl_body.top() + view.row_height / 2.0;
@@ -1359,12 +1645,23 @@ mod tests {
         let (doc, mut view, id, x0, x1, yc) = one_task();
         let from = pos2((x0 + x1) / 2.0, yc);
         let actions = mouse_drag(&doc, &mut view, from, from + vec2(2.0 * 24.0 + 5.0, 0.0));
-        let moved: Vec<_> = actions.iter().filter_map(|a| match a {
-            Action::MoveTo(t, d) => Some((*t, *d)),
-            _ => None,
-        }).collect();
-        assert_eq!(moved, vec![(id, NaiveDate::from_ymd_opt(2026, 12, 9).unwrap())], "{actions:?}");
-        assert_eq!(view.scroll_x, world_x(NaiveDate::from_ymd_opt(2026, 12, 7).unwrap(), 24.0) - 200.0, "no panning");
+        let moved: Vec<_> = actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::MoveTo(t, d) => Some((*t, *d)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            moved,
+            vec![(id, NaiveDate::from_ymd_opt(2026, 12, 9).unwrap())],
+            "{actions:?}"
+        );
+        assert_eq!(
+            view.scroll_x,
+            world_x(NaiveDate::from_ymd_opt(2026, 12, 7).unwrap(), 24.0) - 200.0,
+            "no panning"
+        );
     }
 
     #[test]
@@ -1373,10 +1670,13 @@ mod tests {
         // Fri 11 Dec → Mon 14 Dec: the weekend doesn't count, so 5 → 6 working days.
         let from = pos2(x1 - 1.0, yc);
         let actions = mouse_drag(&doc, &mut view, from, from + vec2(3.0 * 24.0, 0.0));
-        let set: Vec<_> = actions.iter().filter_map(|a| match a {
-            Action::SetDuration(t, d) => Some((*t, *d)),
-            _ => None,
-        }).collect();
+        let set: Vec<_> = actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::SetDuration(t, d) => Some((*t, *d)),
+                _ => None,
+            })
+            .collect();
         assert_eq!(set, vec![(id, 6)], "{actions:?}");
     }
 
@@ -1386,36 +1686,58 @@ mod tests {
         // Mon 7 Dec → Wed 9 Dec.
         let from = pos2(x0 + 1.0, yc);
         let actions = mouse_drag(&doc, &mut view, from, from + vec2(2.0 * 24.0, 0.0));
-        let set: Vec<_> = actions.iter().filter_map(|a| match a {
-            Action::SetStart(t, d) => Some((*t, *d)),
-            _ => None,
-        }).collect();
-        assert_eq!(set, vec![(id, NaiveDate::from_ymd_opt(2026, 12, 9).unwrap())], "{actions:?}");
+        let set: Vec<_> = actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::SetStart(t, d) => Some((*t, *d)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            set,
+            vec![(id, NaiveDate::from_ymd_opt(2026, 12, 9).unwrap())],
+            "{actions:?}"
+        );
         // Dragging past the finish leaves at least one day.
         let actions = mouse_drag(&doc, &mut view, from, from + vec2(20.0 * 24.0, 0.0));
-        assert!(actions.iter().any(|a| matches!(a, Action::SetStart(_, d) if *d == NaiveDate::from_ymd_opt(2026, 12, 11).unwrap())), "{actions:?}");
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a, Action::SetStart(_, d) if *d == NaiveDate::from_ymd_opt(2026, 12, 11).unwrap())),
+            "{actions:?}"
+        );
     }
 
     #[test]
     fn dragging_a_row_reorders_tasks() {
         let mut doc = empty();
-        let ids: Vec<TaskId> = (0..3).map(|i| doc.insert_task(i, &format!("Task {i}")).unwrap()).collect();
+        let ids: Vec<TaskId> = (0..3)
+            .map(|i| doc.insert_task(i, &format!("Task {i}")).unwrap())
+            .collect();
         let mut view = ViewState::default();
-        let top = Layout::new(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0)), view.grid_width).grid_body.top();
+        let top = Layout::new(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0)), view.grid_width)
+            .grid_body
+            .top();
         let row_h = view.row_height;
         let row_y = |r: f32| top + (r + 0.5) * row_h;
         // Third row up to the top.
         let actions = mouse_drag(&doc, &mut view, pos2(150.0, row_y(2.0)), pos2(150.0, row_y(0.0) - 8.0));
-        let moved: Vec<_> = actions.iter().filter_map(|a| match a {
-            Action::MoveBefore(t, b) => Some((*t, *b)),
-            _ => None,
-        }).collect();
+        let moved: Vec<_> = actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::MoveBefore(t, b) => Some((*t, *b)),
+                _ => None,
+            })
+            .collect();
         assert_eq!(moved, vec![(ids[2], 0)], "{actions:?}");
         doc.move_task_before(ids[2], 0).unwrap();
         let order: Vec<TaskId> = doc.project().tasks.iter().map(|t| t.id).collect();
         assert_eq!(order, [ids[2], ids[0], ids[1]]);
         // Dropping a row back where it was does nothing.
         let actions = mouse_drag(&doc, &mut view, pos2(150.0, row_y(1.0)), pos2(150.0, row_y(1.0) + 6.0));
-        assert!(!actions.iter().any(|a| matches!(a, Action::MoveBefore(..))), "{actions:?}");
+        assert!(
+            !actions.iter().any(|a| matches!(a, Action::MoveBefore(..))),
+            "{actions:?}"
+        );
     }
 }

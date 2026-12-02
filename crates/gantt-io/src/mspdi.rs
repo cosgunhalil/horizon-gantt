@@ -9,8 +9,8 @@ use std::fmt::Display;
 
 use chrono::{NaiveDate, TimeDelta};
 use gantt_core::model::{
-    Assignment, Baseline, BaselineEntry, Constraint, Link, LinkId, LinkKind, Resource, ResourceId, ScheduleMode,
-    Task, TaskId, BASELINE_SLOTS,
+    Assignment, BASELINE_SLOTS, Baseline, BaselineEntry, Constraint, Link, LinkId, LinkKind, Resource, ResourceId,
+    ScheduleMode, Task, TaskId,
 };
 use gantt_core::ops::Op;
 use gantt_core::schedule::{self, LinkProblem};
@@ -66,7 +66,8 @@ impl Xml {
 
     fn leaf(&mut self, tag: &str, value: impl Display) {
         self.indent();
-        self.out.push_str(&format!("<{tag}>{}</{tag}>\n", escape(&value.to_string())));
+        self.out
+            .push_str(&format!("<{tag}>{}</{tag}>\n", escape(&value.to_string())));
     }
 }
 
@@ -198,7 +199,10 @@ pub fn export(doc: &Document) -> String {
     x.leaf("OutlineLevel", 0);
     x.leaf("Start", dt(s.project_start, 8));
     x.leaf("Finish", dt(s.project_finish, 17));
-    x.leaf("Duration", duration(cal.working_days_between(s.project_start, s.project_finish)));
+    x.leaf(
+        "Duration",
+        duration(cal.working_days_between(s.project_start, s.project_finish)),
+    );
     x.leaf("DurationFormat", 7);
     x.leaf("Milestone", 0);
     x.leaf("Summary", 1);
@@ -208,7 +212,11 @@ pub fn export(doc: &Document) -> String {
         let summary = p.is_summary(pos);
         let milestone = !summary && t.duration == 0;
         let manual = t.mode == ScheduleMode::Manual && !summary;
-        let finish = if milestone { dt(times.start, 8) } else { dt(times.finish, 17) };
+        let finish = if milestone {
+            dt(times.start, 8)
+        } else {
+            dt(times.finish, 17)
+        };
         x.open("Task");
         x.leaf("UID", t.id.0);
         x.leaf("ID", pos + 1);
@@ -260,7 +268,14 @@ pub fn export(doc: &Document) -> String {
                 x.open("Baseline");
                 x.leaf("Number", slot);
                 x.leaf("Start", dt(e.start, 8));
-                x.leaf("Finish", if e.duration == 0 { dt(e.start, 8) } else { dt(e.finish, 17) });
+                x.leaf(
+                    "Finish",
+                    if e.duration == 0 {
+                        dt(e.start, 8)
+                    } else {
+                        dt(e.finish, 17)
+                    },
+                );
                 x.leaf("Duration", duration(i64::from(e.duration)));
                 x.leaf("DurationFormat", 7);
                 x.close("Baseline");
@@ -314,11 +329,15 @@ fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
 }
 
 fn children<'a, 'i: 'a>(n: Node<'a, 'i>, name: &'a str) -> impl Iterator<Item = Node<'a, 'i>> + 'a {
-    n.children().filter(move |c| c.is_element() && c.tag_name().name() == name)
+    n.children()
+        .filter(move |c| c.is_element() && c.tag_name().name() == name)
 }
 
 fn text<'a>(n: Node<'a, '_>, name: &str) -> Option<&'a str> {
-    child(n, name).and_then(|c| c.text()).map(str::trim).filter(|s| !s.is_empty())
+    child(n, name)
+        .and_then(|c| c.text())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
 }
 
 fn num<T: std::str::FromStr>(n: Node<'_, '_>, name: &str) -> Option<T> {
@@ -351,7 +370,15 @@ fn parse_duration(s: &str, minutes_per_day: i64) -> Option<u32> {
         }
         Some(())
     };
-    take(date_part, &[('D', minutes_per_day as f64), ('W', minutes_per_day as f64 * 5.0), ('Y', 0.0), ('M', minutes_per_day as f64 * 20.0)])?;
+    take(
+        date_part,
+        &[
+            ('D', minutes_per_day as f64),
+            ('W', minutes_per_day as f64 * 5.0),
+            ('Y', 0.0),
+            ('M', minutes_per_day as f64 * 20.0),
+        ],
+    )?;
     take(time_part, &[('H', 60.0), ('M', 1.0), ('S', 1.0 / 60.0)])?;
     Some((minutes / minutes_per_day as f64).round().max(0.0) as u32)
 }
@@ -372,7 +399,9 @@ struct XTask {
 }
 
 fn read_calendar(root: Node<'_, '_>, uid: Option<i64>, warnings: &mut Vec<String>) -> Calendar {
-    let calendars: Vec<Node> = child(root, "Calendars").map(|c| children(c, "Calendar").collect()).unwrap_or_default();
+    let calendars: Vec<Node> = child(root, "Calendars")
+        .map(|c| children(c, "Calendar").collect())
+        .unwrap_or_default();
     let by_uid = |u: i64| calendars.iter().copied().find(|c| num::<i64>(*c, "UID") == Some(u));
     let Some(cal) = uid.and_then(by_uid).or_else(|| calendars.first().copied()) else {
         return Calendar::standard();
@@ -403,9 +432,10 @@ fn read_calendar(root: Node<'_, '_>, uid: Option<i64>, warnings: &mut Vec<String
                 } else if day_type == 0 && !working {
                     // Pre-2007 exception format.
                     if let Some(tp) = child(wd, "TimePeriod")
-                        && let (Some(f), Some(t)) = (date(tp, "FromDate"), date(tp, "ToDate")) {
-                            add_range(f, t, &mut holidays);
-                        }
+                        && let (Some(f), Some(t)) = (date(tp, "FromDate"), date(tp, "ToDate"))
+                    {
+                        add_range(f, t, &mut holidays);
+                    }
                 }
             }
         }
@@ -416,12 +446,15 @@ fn read_calendar(root: Node<'_, '_>, uid: Option<i64>, warnings: &mut Vec<String
                 }
                 if num::<i64>(ex, "Occurrences").unwrap_or(1) > 1 {
                     let name = text(ex, "Name").unwrap_or("?");
-                    warnings.push(format!("Recurring calendar exception '{name}' imported as a single date range"));
+                    warnings.push(format!(
+                        "Recurring calendar exception '{name}' imported as a single date range"
+                    ));
                 }
                 if let Some(tp) = child(ex, "TimePeriod")
-                    && let (Some(f), Some(t)) = (date(tp, "FromDate"), date(tp, "ToDate")) {
-                        add_range(f, t, &mut holidays);
-                    }
+                    && let (Some(f), Some(t)) = (date(tp, "FromDate"), date(tp, "ToDate"))
+                {
+                    add_range(f, t, &mut holidays);
+                }
             }
         }
     }
@@ -438,7 +471,9 @@ pub fn import(xml: &str, default_name: &str, today: NaiveDate) -> Result<ImportR
         return Err(IoError::Xml("this is not a Microsoft Project XML file".into()));
     }
     let mut warnings = Vec::new();
-    let mpd: i64 = num(root, "MinutesPerDay").filter(|m: &i64| *m > 0).unwrap_or(MINUTES_PER_DAY);
+    let mpd: i64 = num(root, "MinutesPerDay")
+        .filter(|m: &i64| *m > 0)
+        .unwrap_or(MINUTES_PER_DAY);
     let name = text(root, "Title")
         .or_else(|| text(root, "Name").map(|n| n.trim_end_matches(".xml").trim_end_matches(".mpp")))
         .unwrap_or(default_name)
@@ -456,13 +491,21 @@ pub fn import(xml: &str, default_name: &str, today: NaiveDate) -> Result<ImportR
             let name = text(t, "Name").unwrap_or("").to_string();
             let manual = flag(t, "Manual");
             let milestone = flag(t, "Milestone");
-            let dur_text = if manual { text(t, "ManualDuration").or_else(|| text(t, "Duration")) } else { text(t, "Duration") };
+            let dur_text = if manual {
+                text(t, "ManualDuration").or_else(|| text(t, "Duration"))
+            } else {
+                text(t, "Duration")
+            };
             let duration = if milestone {
                 0
             } else {
                 dur_text.and_then(|d| parse_duration(d, mpd)).unwrap_or(1)
             };
-            let start = if manual { date(t, "ManualStart").or_else(|| date(t, "Start")) } else { date(t, "Start") };
+            let start = if manual {
+                date(t, "ManualStart").or_else(|| date(t, "Start"))
+            } else {
+                date(t, "Start")
+            };
             let cdate = date(t, "ConstraintDate");
             let constraint = match (num::<u8>(t, "ConstraintType").unwrap_or(0), cdate) {
                 (2, Some(d)) => Constraint::MustStartOn(d),
@@ -472,14 +515,18 @@ pub fn import(xml: &str, default_name: &str, today: NaiveDate) -> Result<ImportR
                 (6, Some(d)) => Constraint::FinishNoEarlierThan(d),
                 (7, Some(d)) => Constraint::FinishNoLaterThan(d),
                 (1, _) => {
-                    warnings.push(format!("'{name}': 'As late as possible' imported as 'As soon as possible'"));
+                    warnings.push(format!(
+                        "'{name}': 'As late as possible' imported as 'As soon as possible'"
+                    ));
                     Constraint::AsSoonAsPossible
                 }
                 _ => Constraint::AsSoonAsPossible,
             };
             let mut preds = Vec::new();
             for pl in children(t, "PredecessorLink") {
-                let Some(pred) = num::<i64>(pl, "PredecessorUID") else { continue };
+                let Some(pred) = num::<i64>(pl, "PredecessorUID") else {
+                    continue;
+                };
                 if flag(pl, "CrossProject") {
                     warnings.push(format!("'{name}': link to another project skipped"));
                     continue;
@@ -506,10 +553,18 @@ pub fn import(xml: &str, default_name: &str, today: NaiveDate) -> Result<ImportR
             for b in children(t, "Baseline") {
                 let slot: u8 = num(b, "Number").unwrap_or(0);
                 if let (Some(s), Some(f)) = (date(b, "Start"), date(b, "Finish"))
-                    && slot < BASELINE_SLOTS {
-                        let duration = text(b, "Duration").and_then(|d| parse_duration(d, mpd)).unwrap_or(0);
-                        baselines.push((slot, BaselineEntry { start: s, finish: f, duration }));
-                    }
+                    && slot < BASELINE_SLOTS
+                {
+                    let duration = text(b, "Duration").and_then(|d| parse_duration(d, mpd)).unwrap_or(0);
+                    baselines.push((
+                        slot,
+                        BaselineEntry {
+                            start: s,
+                            finish: f,
+                            duration,
+                        },
+                    ));
+                }
             }
             tasks.push(XTask {
                 uid,
@@ -547,7 +602,11 @@ pub fn import(xml: &str, default_name: &str, today: NaiveDate) -> Result<ImportR
         prev_level = level;
         let mut t = Task::new(id, xt.name.clone(), xt.start.unwrap_or(start), xt.duration);
         t.level = level as u32;
-        t.mode = if xt.manual { ScheduleMode::Manual } else { ScheduleMode::Auto };
+        t.mode = if xt.manual {
+            ScheduleMode::Manual
+        } else {
+            ScheduleMode::Auto
+        };
         t.percent_complete = xt.percent;
         t.constraint = xt.constraint;
         t.deadline = xt.deadline;
@@ -567,9 +626,15 @@ pub fn import(xml: &str, default_name: &str, today: NaiveDate) -> Result<ImportR
             match schedule::link_problem(&project, pred, succ, kind) {
                 None => {
                     let id = LinkId(project.alloc_id());
-                    Op::AddLink(Link { id, pred, succ, kind, lag })
-                        .apply(&mut project)
-                        .map_err(|e| IoError::Invalid(e.to_string()))?;
+                    Op::AddLink(Link {
+                        id,
+                        pred,
+                        succ,
+                        kind,
+                        lag,
+                    })
+                    .apply(&mut project)
+                    .map_err(|e| IoError::Invalid(e.to_string()))?;
                 }
                 Some(LinkProblem::Duplicate) => {}
                 Some(p) => warnings.push(format!("'{}': link skipped ({p})", xt.name)),
@@ -612,10 +677,19 @@ pub fn import(xml: &str, default_name: &str, today: NaiveDate) -> Result<ImportR
     }
     if let Some(asg) = child(root, "Assignments") {
         for a in children(asg, "Assignment") {
-            let (Some(t), Some(r)) = (num::<i64>(a, "TaskUID"), num::<i64>(a, "ResourceUID")) else { continue };
-            let (Some(&task), Some(&resource)) = (uid_to_task.get(&t), res_map.get(&r)) else { continue };
+            let (Some(t), Some(r)) = (num::<i64>(a, "TaskUID"), num::<i64>(a, "ResourceUID")) else {
+                continue;
+            };
+            let (Some(&task), Some(&resource)) = (uid_to_task.get(&t), res_map.get(&r)) else {
+                continue;
+            };
             let pos = project.position(task).expect("mapped task");
-            if project.is_summary(pos) || project.assignments.iter().any(|x| x.task == task && x.resource == resource) {
+            if project.is_summary(pos)
+                || project
+                    .assignments
+                    .iter()
+                    .any(|x| x.task == task && x.resource == resource)
+            {
                 continue;
             }
             let units = num::<f64>(a, "Units").map_or(100, |u| (u * 100.0).round().max(1.0) as u32);
@@ -632,10 +706,18 @@ pub fn import(xml: &str, default_name: &str, today: NaiveDate) -> Result<ImportR
         }
     }
     for (slot, entries) in baselines {
-        let name = if slot == 0 { "Baseline".to_string() } else { format!("Baseline {slot}") };
+        let name = if slot == 0 {
+            "Baseline".to_string()
+        } else {
+            format!("Baseline {slot}")
+        };
         Op::SetBaseline {
             slot,
-            baseline: Some(Baseline { name, saved_on: today, entries }),
+            baseline: Some(Baseline {
+                name,
+                saved_on: today,
+                entries,
+            }),
         }
         .apply(&mut project)
         .map_err(|e| IoError::Invalid(e.to_string()))?;

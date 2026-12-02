@@ -11,7 +11,9 @@ fn d(m: u32, day: u32) -> NaiveDate {
 }
 
 fn sample() -> Document {
-    let mut data = Project::new("Round trip, \"quoted\" & <special>", d(11, 16)).data().clone();
+    let mut data = Project::new("Round trip, \"quoted\" & <special>", d(11, 16))
+        .data()
+        .clone();
     let spec: &[(&str, u32, u32)] = &[
         ("Phase 1", 0, 0),
         ("Design, draft", 1, 4),
@@ -36,7 +38,8 @@ fn sample() -> Document {
     doc.add_link(id(6), id(7), LinkKind::StartToStart, 2).unwrap();
     doc.add_link(id(4), id(8), LinkKind::FinishToFinish, -1).unwrap();
     doc.set_percent_complete(id(2), 60).unwrap();
-    doc.set_constraint(id(6), Constraint::StartNoEarlierThan(d(12, 9))).unwrap();
+    doc.set_constraint(id(6), Constraint::StartNoEarlierThan(d(12, 9)))
+        .unwrap();
     doc.set_deadline(id(7), Some(d(12, 31))).unwrap();
     doc.set_notes(id(2), "Line one\nline \"two\", with comma").unwrap();
     doc.set_baseline(0, "Baseline", d(11, 16)).unwrap();
@@ -67,13 +70,23 @@ fn check(original: &Document, path: &std::path::Path, format: Format) {
         assert_eq!(ta.mode, tb.mode, "{format:?} {}", ta.name);
         assert_eq!(ta.percent_complete, tb.percent_complete, "{format:?} {}", ta.name);
         assert_eq!(ta.deadline, tb.deadline, "{format:?} {}", ta.name);
-        assert_eq!(ta.notes.replace('\r', ""), tb.notes.replace('\r', ""), "{format:?} {}", ta.name);
+        assert_eq!(
+            ta.notes.replace('\r', ""),
+            tb.notes.replace('\r', ""),
+            "{format:?} {}",
+            ta.name
+        );
         if !a.is_summary(pos) {
             assert_eq!(ta.duration, tb.duration, "{format:?} {}", ta.name);
             assert_eq!(ta.constraint, tb.constraint, "{format:?} {}", ta.name);
         }
         let (sa, sb) = (&original.schedule().times[pos], &imported.schedule().times[pos]);
-        assert_eq!((sa.start, sa.finish), (sb.start, sb.finish), "{format:?} dates of {}", ta.name);
+        assert_eq!(
+            (sa.start, sa.finish),
+            (sb.start, sb.finish),
+            "{format:?} dates of {}",
+            ta.name
+        );
     }
     let links = |p: &Project| {
         let mut v: Vec<(usize, usize, LinkKind, i32)> = p
@@ -89,7 +102,13 @@ fn check(original: &Document, path: &std::path::Path, format: Format) {
         let mut v: Vec<(String, usize, u32)> = p
             .assignments
             .iter()
-            .map(|x| (p.resource(x.resource).unwrap().name.clone(), p.position(x.task).unwrap(), x.units))
+            .map(|x| {
+                (
+                    p.resource(x.resource).unwrap().name.clone(),
+                    p.position(x.task).unwrap(),
+                    x.units,
+                )
+            })
             .collect();
         v.sort();
         v
@@ -102,18 +121,30 @@ fn check(original: &Document, path: &std::path::Path, format: Format) {
         assert_eq!(a.calendar, b.calendar, "{format:?}");
     }
     if matches!(format, Format::MsProjectXml | Format::Markdown) {
-        assert_eq!(a.baselines.keys().collect::<Vec<_>>(), b.baselines.keys().collect::<Vec<_>>(), "{format:?}");
+        assert_eq!(
+            a.baselines.keys().collect::<Vec<_>>(),
+            b.baselines.keys().collect::<Vec<_>>(),
+            "{format:?}"
+        );
         if format == Format::Markdown {
             // Markdown keeps baseline names and save dates too.
             for (slot, ba) in &a.baselines {
-                assert_eq!((&ba.name, ba.saved_on), (&b.baselines[slot].name, b.baselines[slot].saved_on));
+                assert_eq!(
+                    (&ba.name, ba.saved_on),
+                    (&b.baselines[slot].name, b.baselines[slot].saved_on)
+                );
             }
         }
         for (slot, ba) in &a.baselines {
             let bb = &b.baselines[slot];
             assert_eq!(ba.entries.len(), bb.entries.len(), "{format:?} baseline {slot}");
             for (pos, t) in a.tasks.iter().enumerate() {
-                assert_eq!(ba.entries.get(&t.id), bb.entries.get(&b.tasks[pos].id), "{format:?} baseline {slot} of {}", t.name);
+                assert_eq!(
+                    ba.entries.get(&t.id),
+                    bb.entries.get(&b.tasks[pos].id),
+                    "{format:?} baseline {slot} of {}",
+                    t.name
+                );
             }
         }
     }

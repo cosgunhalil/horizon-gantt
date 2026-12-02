@@ -21,7 +21,12 @@ fn doc(extra_tasks: usize) -> Document {
          | 7 | 2 | Backend | 8 | | 4SS+2 | Margaret [50%] | | |\n",
     );
     for i in 0..extra_tasks {
-        md.push_str(&format!("| {} | 2 | Extra task {i} | {} | | {} | | | |\n", 8 + i, 1 + i % 4, 7 + i));
+        md.push_str(&format!(
+            "| {} | 2 | Extra task {i} | {} | | {} | | | |\n",
+            8 + i,
+            1 + i % 4,
+            7 + i
+        ));
     }
     let result = gantt_io::markdown::import(&md, "x", d(1, 1)).unwrap();
     assert!(result.warnings.is_empty(), "{:?}", result.warnings);
@@ -74,7 +79,11 @@ fn fixed_scale_continues_to_the_right() {
         ..PageSetup::paper(Paper::A4, false)
     };
     let pages = paginate(&doc, &options(), &setup, d(12, 1));
-    assert!(pages.len() >= 2, "timeline should need several pages, got {}", pages.len());
+    assert!(
+        pages.len() >= 2,
+        "timeline should need several pages, got {}",
+        pages.len()
+    );
     // The grid repeats on every page.
     assert!(pages.iter().all(|p| p.svg.contains("Wireframes")));
 }
@@ -91,7 +100,9 @@ fn pdf_has_all_pages() {
 /// `HG_RENDER_OUT=<dir> cargo test -p gantt-render` writes sample files to look at.
 #[test]
 fn write_samples_when_asked() {
-    let Ok(dir) = std::env::var("HG_RENDER_OUT") else { return };
+    let Ok(dir) = std::env::var("HG_RENDER_OUT") else {
+        return;
+    };
     let dir = std::path::PathBuf::from(dir);
     let doc = doc(40);
     let img = single_image(&doc, &options(), 12.0);
@@ -108,7 +119,10 @@ fn empty_project_renders_and_paginates() {
     let img = single_image(&doc, &options(), 12.0);
     assert_eq!(&png_bytes(&img, 1.0).unwrap()[1..4], b"PNG");
     for fit_width in [true, false] {
-        let setup = PageSetup { fit_width, ..PageSetup::paper(Paper::A4, true) };
+        let setup = PageSetup {
+            fit_width,
+            ..PageSetup::paper(Paper::A4, true)
+        };
         let pages = paginate(&doc, &options(), &setup, d(12, 7));
         assert_eq!(pages.len(), 1);
         assert!(pdf_bytes(&pages, "Untitled project").unwrap().starts_with(b"%PDF"));

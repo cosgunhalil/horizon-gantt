@@ -9,10 +9,10 @@ use gantt_core::model::{Project, TaskId};
 use gantt_core::schedule::ScheduleWarning;
 use gantt_core::{CommandError, Document};
 
-use crate::chart::{self, ChartCtx, ChartState, CellEdit};
+use crate::autosave::{Autosave, AutosaveEvent};
+use crate::chart::{self, CellEdit, ChartCtx, ChartState};
 use crate::details::{self, Tab};
 use crate::dialogs::Dialogs;
-use crate::autosave::{Autosave, AutosaveEvent};
 use crate::i18n::tr;
 use crate::output_dialog::{OutputDialog, OutputKind};
 use crate::splash::Splash;
@@ -125,7 +125,8 @@ impl HorizonApp {
     }
 
     fn open_path(&mut self, path: &Path) {
-        if path.extension().is_some_and(|e| e != gantt_store::EXTENSION) && gantt_io::Format::from_path(path).is_some() {
+        if path.extension().is_some_and(|e| e != gantt_store::EXTENSION) && gantt_io::Format::from_path(path).is_some()
+        {
             self.import_path(path);
             return;
         }
@@ -159,11 +160,19 @@ impl HorizonApp {
                 // Imported data is not saved as .hgantt yet.
                 doc.mark_unsaved();
                 self.set_document(doc, None);
-                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 if result.warnings.is_empty() {
                     self.info(format!("{} {name}", tr("Imported")));
                 } else {
-                    self.info(format!("{} {name} ({} {})", tr("Imported"), result.warnings.len(), tr("warnings")));
+                    self.info(format!(
+                        "{} {name} ({} {})",
+                        tr("Imported"),
+                        result.warnings.len(),
+                        tr("warnings")
+                    ));
                     self.dialogs.import_report = Some((name, result.warnings));
                 }
             }
@@ -202,7 +211,12 @@ impl HorizonApp {
                     Ok(()) => entry.discard(),
                     Err(e) => self.error(e),
                 }
-                self.info(format!("{} \"{}\" — {}", tr("Recovered"), entry_name(&self.doc), tr("save it to keep the changes")));
+                self.info(format!(
+                    "{} \"{}\" — {}",
+                    tr("Recovered"),
+                    entry_name(&self.doc),
+                    tr("save it to keep the changes")
+                ));
             }
             Err(e) => self.error(format!("{}: {e}", tr("Could not open the recovery copy"))),
         }
@@ -380,8 +394,10 @@ impl HorizonApp {
                             let (ra, rb) = (self.derived.row_of_pos[a], self.derived.row_of_pos[b]);
                             if let (Some(ra), Some(rb)) = (ra, rb) {
                                 let (lo, hi) = (ra.min(rb), ra.max(rb));
-                                self.selection.tasks =
-                                    self.derived.visible[lo..=hi].iter().map(|&pos| p.tasks[pos].id).collect();
+                                self.selection.tasks = self.derived.visible[lo..=hi]
+                                    .iter()
+                                    .map(|&pos| p.tasks[pos].id)
+                                    .collect();
                             }
                         }
                     } else {
@@ -420,7 +436,11 @@ impl HorizonApp {
             }
             Action::InsertTaskAt(at) => self.insert_at(at),
             Action::InsertTask => {
-                let at = self.selected_rows().first().copied().unwrap_or(self.doc.project().tasks.len());
+                let at = self
+                    .selected_rows()
+                    .first()
+                    .copied()
+                    .unwrap_or(self.doc.project().tasks.len());
                 self.insert_at(at)
             }
             Action::DeleteSelected => {
@@ -464,7 +484,11 @@ impl HorizonApp {
             Action::UpdateResource(r) => self.doc.update_resource(r),
             Action::RemoveResource(id) => self.doc.remove_resource(id),
             Action::SetBaseline(slot) => {
-                let name = if slot == 0 { tr("Baseline").to_string() } else { format!("{} {slot}", tr("Baseline")) };
+                let name = if slot == 0 {
+                    tr("Baseline").to_string()
+                } else {
+                    format!("{} {slot}", tr("Baseline"))
+                };
                 self.doc.set_baseline(slot, &name, chart::today()).inspect(|_| {
                     self.view.baseline_slot = Some(slot);
                 })
@@ -516,11 +540,22 @@ impl HorizonApp {
         match column {
             Column::Name => self.doc.rename_task(task, text.trim()),
             Column::Duration => {
-                let per_week = self.doc.project().calendar.working_weekdays().iter().filter(|w| **w).count() as u32;
+                let per_week = self
+                    .doc
+                    .project()
+                    .calendar
+                    .working_weekdays()
+                    .iter()
+                    .filter(|w| **w)
+                    .count() as u32;
                 match parse_duration(text, per_week) {
                     Some(d) => self.doc.set_duration(task, d),
                     None => {
-                        self.error(format!("{} '{text}'. {}", tr("Cannot read the duration"), tr("Use e.g. 5, 5d or 2w.")));
+                        self.error(format!(
+                            "{} '{text}'. {}",
+                            tr("Cannot read the duration"),
+                            tr("Use e.g. 5, 5d or 2w.")
+                        ));
                         Err(CommandError::NothingToDo)
                     }
                 }
@@ -528,7 +563,11 @@ impl HorizonApp {
             Column::Start => match parse_date(text) {
                 Some(d) => self.doc.move_task_to(task, d),
                 None => {
-                    self.error(format!("{} '{text}'. {}", tr("Cannot read the date"), tr("Use YYYY-MM-DD.")));
+                    self.error(format!(
+                        "{} '{text}'. {}",
+                        tr("Cannot read the date"),
+                        tr("Use YYYY-MM-DD.")
+                    ));
                     Err(CommandError::NothingToDo)
                 }
             },
@@ -618,9 +657,10 @@ impl HorizonApp {
         } else if consume(cmd, Key::F2) {
             actions.push(Action::LinkSelected);
         } else if consume(Modifiers::NONE, Key::F2)
-            && let Some(id) = self.selection.single() {
-                self.start_editing_name(id);
-            }
+            && let Some(id) = self.selection.single()
+        {
+            self.start_editing_name(id);
+        }
         if consume(cmd_shift, Key::F5) {
             actions.push(Action::ScrollToSelection);
         }
@@ -651,9 +691,10 @@ impl HorizonApp {
             }
         }
         if consume(Modifiers::NONE, Key::Enter)
-            && let Some(id) = self.selection.single() {
-                self.start_editing_name(id);
-            }
+            && let Some(id) = self.selection.single()
+        {
+            self.start_editing_name(id);
+        }
     }
 
     // ------------------------------------------------------------ panels
@@ -672,7 +713,11 @@ impl HorizonApp {
                     self.request(Pending::OpenSample, &ctx);
                 }
                 ui.separator();
-                if ui.button(tr("Import…")).on_hover_text(tr("Markdown, MS Project XML, Excel or CSV")).clicked() {
+                if ui
+                    .button(tr("Import…"))
+                    .on_hover_text(tr("Markdown, MS Project XML, Excel or CSV"))
+                    .clicked()
+                {
                     self.request(Pending::Import, &ctx);
                 }
                 ui.menu_button(tr("Export"), |ui| {
@@ -699,7 +744,10 @@ impl HorizonApp {
                         }
                     }
                 });
-                if ui.add(egui::Button::new(tr("Print…")).shortcut_text("Ctrl+P")).clicked() {
+                if ui
+                    .add(egui::Button::new(tr("Print…")).shortcut_text("Ctrl+P"))
+                    .clicked()
+                {
                     ui.close();
                     self.open_output(OutputKind::Print);
                 }
@@ -707,7 +755,10 @@ impl HorizonApp {
                 if ui.add(egui::Button::new(tr("Save")).shortcut_text("Ctrl+S")).clicked() {
                     self.save();
                 }
-                if ui.add(egui::Button::new(tr("Save as…")).shortcut_text("Ctrl+Shift+S")).clicked() {
+                if ui
+                    .add(egui::Button::new(tr("Save as…")).shortcut_text("Ctrl+Shift+S"))
+                    .clicked()
+                {
                     self.save_as();
                 }
                 ui.separator();
@@ -733,10 +784,16 @@ impl HorizonApp {
                     Some(l) => format!("{} {l}", tr("Redo")),
                     None => tr("Redo").to_string(),
                 };
-                if ui.add_enabled(self.doc.can_undo(), egui::Button::new(undo).shortcut_text("Ctrl+Z")).clicked() {
+                if ui
+                    .add_enabled(self.doc.can_undo(), egui::Button::new(undo).shortcut_text("Ctrl+Z"))
+                    .clicked()
+                {
                     actions.push(Action::Undo);
                 }
-                if ui.add_enabled(self.doc.can_redo(), egui::Button::new(redo).shortcut_text("Ctrl+Y")).clicked() {
+                if ui
+                    .add_enabled(self.doc.can_redo(), egui::Button::new(redo).shortcut_text("Ctrl+Y"))
+                    .clicked()
+                {
                     actions.push(Action::Redo);
                 }
                 ui.separator();
@@ -751,10 +808,16 @@ impl HorizonApp {
                     }
                 }
                 ui.separator();
-                if ui.add(egui::Button::new(tr("Zoom in")).shortcut_text("Ctrl++")).clicked() {
+                if ui
+                    .add(egui::Button::new(tr("Zoom in")).shortcut_text("Ctrl++"))
+                    .clicked()
+                {
                     chart::zoom_at(&mut self.view, 1.5, 400.0);
                 }
-                if ui.add(egui::Button::new(tr("Zoom out")).shortcut_text("Ctrl+-")).clicked() {
+                if ui
+                    .add(egui::Button::new(tr("Zoom out")).shortcut_text("Ctrl+-"))
+                    .clicked()
+                {
                     chart::zoom_at(&mut self.view, 1.0 / 1.5, 400.0);
                 }
                 if ui.button(tr("Go to today")).clicked() {
@@ -821,23 +884,51 @@ impl HorizonApp {
         ui.horizontal(|ui| {
             let has_sel = !self.selection.tasks.is_empty();
             let mut b = |ui: &mut Ui, text: &str, tip: &str, enabled: bool, a: Action| {
-                if ui.add_enabled(enabled, egui::Button::new(text)).on_hover_text(tip).clicked() {
+                if ui
+                    .add_enabled(enabled, egui::Button::new(text))
+                    .on_hover_text(tip)
+                    .clicked()
+                {
                     actions.push(a);
                 }
             };
             b(ui, "⟲", tr("Undo (Ctrl+Z)"), self.doc.can_undo(), Action::Undo);
             b(ui, "⟳", tr("Redo (Ctrl+Y)"), self.doc.can_redo(), Action::Redo);
             ui.separator();
-            b(ui, &format!("+ {}", tr("Task")), tr("Insert task (Ins)"), true, Action::InsertTask);
-            b(ui, tr("Delete"), tr("Delete task (Del)"), has_sel, Action::DeleteSelected);
+            b(
+                ui,
+                &format!("+ {}", tr("Task")),
+                tr("Insert task (Ins)"),
+                true,
+                Action::InsertTask,
+            );
+            b(
+                ui,
+                tr("Delete"),
+                tr("Delete task (Del)"),
+                has_sel,
+                Action::DeleteSelected,
+            );
             ui.separator();
             b(ui, "⇤", tr("Outdent (Alt+Shift+Left)"), has_sel, Action::Outdent);
             b(ui, "⇥", tr("Indent (Alt+Shift+Right)"), has_sel, Action::Indent);
             b(ui, "⬆", tr("Move up (Alt+Shift+Up)"), has_sel, Action::MoveUp);
             b(ui, "⬇", tr("Move down (Alt+Shift+Down)"), has_sel, Action::MoveDown);
             ui.separator();
-            b(ui, tr("Link"), tr("Link selected tasks finish-to-start (Ctrl+F2)"), self.selection.tasks.len() >= 2, Action::LinkSelected);
-            b(ui, tr("Unlink"), tr("Remove links between selected tasks (Ctrl+Shift+F2)"), has_sel, Action::UnlinkSelected);
+            b(
+                ui,
+                tr("Link"),
+                tr("Link selected tasks finish-to-start (Ctrl+F2)"),
+                self.selection.tasks.len() >= 2,
+                Action::LinkSelected,
+            );
+            b(
+                ui,
+                tr("Unlink"),
+                tr("Remove links between selected tasks (Ctrl+Shift+F2)"),
+                has_sel,
+                Action::UnlinkSelected,
+            );
             ui.separator();
             ui.label(tr("Zoom"));
             let current = ZOOM_PRESETS
@@ -859,8 +950,20 @@ impl HorizonApp {
                         }
                     }
                 });
-            b(ui, tr("Today"), tr("Scroll the timeline to today"), true, Action::ScrollToToday);
-            b(ui, tr("Go to task"), tr("Scroll to the selected task (Ctrl+Shift+F5)"), has_sel, Action::ScrollToSelection);
+            b(
+                ui,
+                tr("Today"),
+                tr("Scroll the timeline to today"),
+                true,
+                Action::ScrollToToday,
+            );
+            b(
+                ui,
+                tr("Go to task"),
+                tr("Scroll to the selected task (Ctrl+Shift+F5)"),
+                has_sel,
+                Action::ScrollToSelection,
+            );
             ui.separator();
             ui.toggle_value(&mut self.view.show_critical, tr("Critical path"));
             let mut show_baseline = self.view.baseline_slot.is_some();
@@ -885,7 +988,9 @@ impl HorizonApp {
             ));
             for w in &sched.warnings {
                 let text = match w {
-                    ScheduleWarning::Cycle(ids) => format!("⚠ {} ({} {})", tr("Dependency loop"), ids.len(), tr("tasks")),
+                    ScheduleWarning::Cycle(ids) => {
+                        format!("⚠ {} ({} {})", tr("Dependency loop"), ids.len(), tr("tasks"))
+                    }
                     ScheduleWarning::DeadlineMissed(id) => {
                         let name = project.task(*id).map(|t| t.name.as_str()).unwrap_or("?");
                         format!("⚠ {}: {name}", tr("Deadline missed"))
@@ -903,14 +1008,20 @@ impl HorizonApp {
             if let Some(t) = &self.autosave.last_snapshot {
                 ui.separator();
                 ui.label(RichText::new(format!("{} {t}", tr("Recovery copy saved"))).color(palette.weak_text))
-                    .on_hover_text(tr("Unsaved changes are copied in the background so they survive a crash."));
+                    .on_hover_text(tr(
+                        "Unsaved changes are copied in the background so they survive a crash.",
+                    ));
             }
             if let Some(s) = &self.status {
                 let age = s.at.elapsed();
                 if age < Duration::from_secs(8) {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let rt = RichText::new(&s.text);
-                        ui.label(if s.error { rt.color(palette.warning) } else { rt.color(palette.weak_text) });
+                        ui.label(if s.error {
+                            rt.color(palette.warning)
+                        } else {
+                            rt.color(palette.weak_text)
+                        });
                     });
                     ui.ctx().request_repaint_after(Duration::from_secs(1));
                 }
@@ -1041,12 +1152,13 @@ impl eframe::App for HorizonApp {
             self.error(e);
         }
         if let Some(dialog) = &mut self.output
-            && let Some(message) = dialog.show(&ctx, &self.doc) {
-                self.output = None;
-                if !message.is_empty() {
-                    self.info(message);
-                }
+            && let Some(message) = dialog.show(&ctx, &self.doc)
+        {
+            self.output = None;
+            if !message.is_empty() {
+                self.info(message);
             }
+        }
         self.unsaved_modal(&ctx);
 
         for a in actions {

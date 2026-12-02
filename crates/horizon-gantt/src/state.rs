@@ -4,9 +4,9 @@ use std::collections::HashSet;
 
 use chrono::NaiveDate;
 use gantt_core::Calendar;
+use gantt_core::Document;
 use gantt_core::model::{Constraint, LinkId, LinkKind, Resource, ResourceId, ScheduleMode, TaskId};
 use gantt_core::resources::{self, ResourceLoad};
-use gantt_core::Document;
 
 use crate::util::format_predecessor;
 
@@ -15,7 +15,11 @@ use crate::util::format_predecessor;
 /// puts every edit through one place (undo, error reporting, cache invalidation).
 #[derive(Debug, Clone)]
 pub enum Action {
-    Select { task: TaskId, ctrl: bool, shift: bool },
+    Select {
+        task: TaskId,
+        ctrl: bool,
+        shift: bool,
+    },
     SelectOnly(TaskId),
     ToggleCollapse(TaskId),
     SetAllCollapsed(bool),
@@ -31,7 +35,11 @@ pub enum Action {
     MoveBefore(TaskId, usize),
     LinkSelected,
     UnlinkSelected,
-    CommitCell { task: TaskId, column: Column, text: String },
+    CommitCell {
+        task: TaskId,
+        column: Column,
+        text: String,
+    },
     Rename(TaskId, String),
     SetDuration(TaskId, u32),
     SetPercent(TaskId, u8),
@@ -42,12 +50,31 @@ pub enum Action {
     SetConstraint(TaskId, Constraint),
     SetDeadline(TaskId, Option<NaiveDate>),
     SetNotes(TaskId, String),
-    AddLink { pred: TaskId, succ: TaskId, kind: LinkKind, lag: i32 },
-    UpdateLink { id: LinkId, kind: LinkKind, lag: i32 },
+    AddLink {
+        pred: TaskId,
+        succ: TaskId,
+        kind: LinkKind,
+        lag: i32,
+    },
+    UpdateLink {
+        id: LinkId,
+        kind: LinkKind,
+        lag: i32,
+    },
     RemoveLink(LinkId),
-    Assign { task: TaskId, resource: ResourceId, units: u32 },
-    Unassign { task: TaskId, resource: ResourceId },
-    SetProjectInfo { name: String, start: NaiveDate },
+    Assign {
+        task: TaskId,
+        resource: ResourceId,
+        units: u32,
+    },
+    Unassign {
+        task: TaskId,
+        resource: ResourceId,
+    },
+    SetProjectInfo {
+        name: String,
+        start: NaiveDate,
+    },
     SetCalendar(Calendar),
     AddResource(String),
     UpdateResource(Resource),

@@ -48,8 +48,7 @@ fn weekday_index(d: NaiveDate) -> usize {
 impl Calendar {
     /// Monday–Friday, no holidays.
     pub fn standard() -> Self {
-        Self::new([true, true, true, true, true, false, false], [])
-            .expect("standard calendar is valid")
+        Self::new([true, true, true, true, true, false, false], []).expect("standard calendar is valid")
     }
 
     pub fn new(

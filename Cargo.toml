@@ -6,7 +6,7 @@ default-members = ["crates/horizon-gantt"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.95"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/cosgunhalil/horizon-gantt"
 authors = ["Halil Coşgun"]
@@ -27,6 +27,9 @@ rfd = "0.18.0"
 [profile.dev.package."*"]
 opt-level = 2
 
+# Debug info is stripped but the symbol table is kept: fully stripped, unsigned
+# binaries look "packed" to antivirus heuristics (see RELEASING.md).
 [profile.release]
 lto = "thin"
 codegen-units = 1
+strip = "debuginfo"

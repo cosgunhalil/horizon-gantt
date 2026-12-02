@@ -50,7 +50,11 @@ impl Autosave {
         let store = RecoveryStore::default_dir().and_then(|d| match RecoveryStore::new(&d) {
             Ok(s) => Some(s),
             Err(e) => {
-                warning = Some(format!("{} {}: {e}", tr("Crash recovery is off; cannot use"), d.display()));
+                warning = Some(format!(
+                    "{} {}: {e}",
+                    tr("Crash recovery is off; cannot use"),
+                    d.display()
+                ));
                 None
             }
         });
@@ -108,7 +112,10 @@ impl Autosave {
                     ctx.request_repaint(); // show the new time in the status bar
                 }
                 Ok(Err(e)) => {
-                    event = Some(AutosaveEvent::Error(format!("{}: {e}", tr("Could not write the recovery copy"))));
+                    event = Some(AutosaveEvent::Error(format!(
+                        "{}: {e}",
+                        tr("Could not write the recovery copy")
+                    )));
                     self.writing = None;
                 }
                 Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(200)),
@@ -192,12 +199,16 @@ impl Autosave {
             if self.entries.is_empty() {
                 ui.label(tr("There is no unsaved work to recover."));
             } else {
-                ui.label(tr("Horizon Gantt closed before these changes were saved. Open a project to get its changes back."));
+                ui.label(tr(
+                    "Horizon Gantt closed before these changes were saved. Open a project to get its changes back.",
+                ));
             }
             if doc_dirty && !self.entries.is_empty() {
                 ui.label(
-                    RichText::new(tr("Save or close the current project first; opening a recovered project replaces it."))
-                        .color(ui.visuals().warn_fg_color),
+                    RichText::new(tr(
+                        "Save or close the current project first; opening a recovered project replaces it.",
+                    ))
+                    .color(ui.visuals().warn_fg_color),
                 );
             }
             ui.add_space(6.0);
@@ -213,13 +224,18 @@ impl Autosave {
                                     .as_ref()
                                     .map_or_else(|| tr("Never saved").to_string(), |p| p.display().to_string());
                                 ui.label(RichText::new(file).small());
-                                ui.label(RichText::new(format!("{} {}", tr("Last recovery copy:"), e.saved_at)).small());
+                                ui.label(
+                                    RichText::new(format!("{} {}", tr("Last recovery copy:"), e.saved_at)).small(),
+                                );
                             });
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if ui.button(tr("Delete")).clicked() {
                                     discard = Some(i);
                                 }
-                                if ui.add_enabled(!doc_dirty, egui::Button::new(RichText::new(tr("Open")).strong())).clicked() {
+                                if ui
+                                    .add_enabled(!doc_dirty, egui::Button::new(RichText::new(tr("Open")).strong()))
+                                    .clicked()
+                                {
                                     open = Some(i);
                                 }
                             });
@@ -229,12 +245,21 @@ impl Autosave {
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                let label = if self.entries.is_empty() { tr("Close") } else { tr("Decide later") };
+                let label = if self.entries.is_empty() {
+                    tr("Close")
+                } else {
+                    tr("Decide later")
+                };
                 if ui.button(label).clicked() {
                     close = true;
                 }
                 if !self.entries.is_empty() {
-                    ui.label(RichText::new(tr("Kept copies are offered again next time, or via File → Recover unsaved work…")).small());
+                    ui.label(
+                        RichText::new(tr(
+                            "Kept copies are offered again next time, or via File → Recover unsaved work…",
+                        ))
+                        .small(),
+                    );
                 }
             });
         });
@@ -295,7 +320,11 @@ impl Autosave {
             let changed = new != self.settings;
             self.settings = new;
             if changed {
-                return self.settings.save().err().map(|e| format!("{}: {e}", tr("Could not save the options")));
+                return self
+                    .settings
+                    .save()
+                    .err()
+                    .map(|e| format!("{}: {e}", tr("Could not save the options")));
             }
         } else if cancel || !keep_open {
             self.options = None;

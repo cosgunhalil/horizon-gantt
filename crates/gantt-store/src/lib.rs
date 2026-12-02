@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use chrono::NaiveDate;
 use gantt_core::calendar::Calendar;
 use gantt_core::model::{
-    Assignment, Baseline, BaselineEntry, Constraint, Link, LinkId, LinkKind, ModelError, Project,
-    ProjectData, Resource, ResourceId, ScheduleMode, Task, TaskId,
+    Assignment, Baseline, BaselineEntry, Constraint, Link, LinkId, LinkKind, ModelError, Project, ProjectData,
+    Resource, ResourceId, ScheduleMode, Task, TaskId,
 };
 use rusqlite::{Connection, OpenFlags, params};
 
@@ -209,13 +209,18 @@ fn write_project(tx: &rusqlite::Transaction, p: &ProjectData) -> Result<(), Stor
     {
         let mut st = tx.prepare("INSERT INTO links (id, pred, succ, kind, lag) VALUES (?1, ?2, ?3, ?4, ?5)")?;
         for l in &p.links {
-            st.execute(params![l.id.0 as i64, l.pred.0 as i64, l.succ.0 as i64, l.kind.code(), l.lag])?;
+            st.execute(params![
+                l.id.0 as i64,
+                l.pred.0 as i64,
+                l.succ.0 as i64,
+                l.kind.code(),
+                l.lag
+            ])?;
         }
     }
     {
-        let mut st = tx.prepare(
-            "INSERT INTO resources (id, position, name, initials, max_units) VALUES (?1, ?2, ?3, ?4, ?5)",
-        )?;
+        let mut st =
+            tx.prepare("INSERT INTO resources (id, position, name, initials, max_units) VALUES (?1, ?2, ?3, ?4, ?5)")?;
         for (pos, r) in p.resources.iter().enumerate() {
             st.execute(params![r.id.0 as i64, pos as i64, r.name, r.initials, r.max_units])?;
         }
@@ -234,7 +239,13 @@ fn write_project(tx: &rusqlite::Transaction, p: &ProjectData) -> Result<(), Stor
         for (slot, b) in &p.baselines {
             bl.execute(params![slot, b.name, date_str(b.saved_on)])?;
             for (task, e) in &b.entries {
-                be.execute(params![slot, task.0 as i64, date_str(e.start), date_str(e.finish), e.duration])?;
+                be.execute(params![
+                    slot,
+                    task.0 as i64,
+                    date_str(e.start),
+                    date_str(e.finish),
+                    e.duration
+                ])?;
             }
         }
     }
@@ -317,7 +328,11 @@ fn read_project(conn: &Connection) -> Result<Project, StoreError> {
             id: TaskId(id as u64),
             name,
             level,
-            mode: if mode == "manual" { ScheduleMode::Manual } else { ScheduleMode::Auto },
+            mode: if mode == "manual" {
+                ScheduleMode::Manual
+            } else {
+                ScheduleMode::Auto
+            },
             start: parse_date(&start)?,
             duration,
             percent_complete: pct,
@@ -331,7 +346,13 @@ fn read_project(conn: &Connection) -> Result<Project, StoreError> {
     let links = conn
         .prepare("SELECT id, pred, succ, kind, lag FROM links ORDER BY id")?
         .query_map([], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?, r.get(4)?))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, String>(3)?,
+                r.get(4)?,
+            ))
         })?
         .map(|row| {
             let (id, pred, succ, kind, lag) = row?;
@@ -372,14 +393,21 @@ fn read_project(conn: &Connection) -> Result<Project, StoreError> {
     let mut baselines = BTreeMap::new();
     let heads = conn
         .prepare("SELECT slot, name, saved_on FROM baselines")?
-        .query_map([], |r| Ok((r.get::<_, u8>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?
+        .query_map([], |r| {
+            Ok((r.get::<_, u8>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     for (slot, name, saved_on) in heads {
         let mut entries = HashMap::new();
         let rows = conn
             .prepare("SELECT task, start_date, finish_date, duration FROM baseline_entries WHERE slot = ?1")?
             .query_map([slot], |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, u32>(3)?))
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, u32>(3)?,
+                ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
         for (task, s, f, duration) in rows {
@@ -438,10 +466,8 @@ mod tests {
         let r = doc.add_resource("Ada").unwrap();
         doc.assign(a, r, 50).unwrap();
         doc.set_baseline(0, "Baseline", d(1, 5)).unwrap();
-        doc.set_calendar(
-            Calendar::new([true, true, true, true, false, false, true], [d(1, 19)]).unwrap(),
-        )
-        .unwrap();
+        doc.set_calendar(Calendar::new([true, true, true, true, false, false, true], [d(1, 19)]).unwrap())
+            .unwrap();
 
         let dir = std::env::temp_dir().join(format!("hgantt-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -458,7 +484,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("hgantt-test2-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("other.db");
-        Connection::open(&path).unwrap().execute_batch("CREATE TABLE x(a);").unwrap();
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("CREATE TABLE x(a);")
+            .unwrap();
         assert!(matches!(load(&path), Err(StoreError::NotAProjectFile)));
         std::fs::remove_dir_all(&dir).ok();
     }

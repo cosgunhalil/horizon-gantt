@@ -38,7 +38,13 @@ impl OutputKind {
 }
 
 /// Timeline scales in points per day.
-const TIMESCALES: [(&str, f64); 5] = [("Days", 16.0), ("Weeks", 6.0), ("Months", 2.0), ("Quarters", 0.7), ("Years", 0.25)];
+const TIMESCALES: [(&str, f64); 5] = [
+    ("Days", 16.0),
+    ("Weeks", 6.0),
+    ("Months", 2.0),
+    ("Quarters", 0.7),
+    ("Years", 0.25),
+];
 
 #[derive(Debug, Clone, PartialEq)]
 struct Settings {
@@ -80,7 +86,16 @@ struct Preview {
 fn labels() -> Labels {
     let s = |v: [&'static str; 8]| v.map(|x| tr(x).to_string());
     Labels {
-        columns: s(["#", "Task name", "Duration", "Start", "Finish", "%", "Predecessors", "Resources"]),
+        columns: s([
+            "#",
+            "Task name",
+            "Duration",
+            "Start",
+            "Finish",
+            "%",
+            "Predecessors",
+            "Resources",
+        ]),
         months: std::array::from_fn(|i| month_short(i as u32 + 1).to_string()),
         weekdays: std::array::from_fn(|i| weekday_short(i as u32).to_string()),
         day_suffix: tr("d").to_string(),
@@ -144,7 +159,12 @@ impl OutputDialog {
     fn chart_options(&self) -> ChartOptions {
         let s = &self.s;
         ChartOptions {
-            columns: PrintColumn::ALL.iter().zip(s.columns).filter(|(_, on)| *on).map(|(c, _)| *c).collect(),
+            columns: PrintColumn::ALL
+                .iter()
+                .zip(s.columns)
+                .filter(|(_, on)| *on)
+                .map(|(c, _)| *c)
+                .collect(),
             range: (!s.whole_project).then_some((s.from, s.to.max(s.from))),
             respect_collapsed: s.respect_collapsed,
             show_critical: s.show_critical,
@@ -262,11 +282,14 @@ impl OutputDialog {
                 ui.label(RichText::new(tr("Printer, paper and orientation are chosen in the print dialog; the preview uses the paper below.")).small());
             }
             ui.horizontal(|ui| {
-                ComboBox::from_id_salt("out-paper").selected_text(s.paper.name()).width(80.0).show_ui(ui, |ui| {
-                    for p in Paper::ALL {
-                        ui.selectable_value(&mut s.paper, p, p.name());
-                    }
-                });
+                ComboBox::from_id_salt("out-paper")
+                    .selected_text(s.paper.name())
+                    .width(80.0)
+                    .show_ui(ui, |ui| {
+                        for p in Paper::ALL {
+                            ui.selectable_value(&mut s.paper, p, p.name());
+                        }
+                    });
                 ui.radio_value(&mut s.landscape, true, tr("Landscape"));
                 ui.radio_value(&mut s.landscape, false, tr("Portrait"));
             });
@@ -306,8 +329,11 @@ impl OutputDialog {
             let scale = (620.0 / page.width).min(560.0 / page.height).min(max_scale(page));
             match rasterize(page, scale) {
                 Ok(pm) => {
-                    let img = ColorImage::from_rgba_unmultiplied([pm.width() as usize, pm.height() as usize], pm.data());
-                    let tex = ui.ctx().load_texture("chart-output-preview", img, TextureOptions::LINEAR);
+                    let img =
+                        ColorImage::from_rgba_unmultiplied([pm.width() as usize, pm.height() as usize], pm.data());
+                    let tex = ui
+                        .ctx()
+                        .load_texture("chart-output-preview", img, TextureOptions::LINEAR);
                     self.preview = Some(Preview {
                         settings: self.s.clone(),
                         page_index: self.page_index,
@@ -324,7 +350,9 @@ impl OutputDialog {
             let (idx, count, page_size) = (p.page_index, p.page_count, p.page_size);
             egui::Frame::new()
                 .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
-                .show(ui, |ui| ui.add(egui::Image::new((p.texture.id(), p.texture.resolution_vec2()))));
+                .show(ui, |ui| {
+                    ui.add(egui::Image::new((p.texture.id(), p.texture.resolution_vec2())))
+                });
             ui.horizontal(|ui| {
                 if self.kind.paged() {
                     if ui.add_enabled(idx > 0, egui::Button::new("◀")).clicked() {
@@ -358,20 +386,26 @@ impl OutputDialog {
         let saved = |p: &PathBuf| format!("{} {}", tr("Exported"), p.display());
         match self.kind {
             OutputKind::Pdf => {
-                let Some(path) = save("pdf", "PDF") else { return Ok(None) };
+                let Some(path) = save("pdf", "PDF") else {
+                    return Ok(None);
+                };
                 let bytes = pdf_bytes(&self.pages(doc, None), &name).map_err(|e| e.to_string())?;
                 std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
                 Ok(Some(saved(&path)))
             }
             OutputKind::Png => {
-                let Some(path) = save("png", "PNG") else { return Ok(None) };
+                let Some(path) = save("png", "PNG") else {
+                    return Ok(None);
+                };
                 let page = &self.pages(doc, None)[0];
                 let bytes = png_bytes(page, self.s.png_scale).map_err(|e| e.to_string())?;
                 std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
                 Ok(Some(saved(&path)))
             }
             OutputKind::Svg => {
-                let Some(path) = save("svg", "SVG") else { return Ok(None) };
+                let Some(path) = save("svg", "SVG") else {
+                    return Ok(None);
+                };
                 std::fs::write(&path, &self.pages(doc, None)[0].svg).map_err(|e| e.to_string())?;
                 Ok(Some(saved(&path)))
             }

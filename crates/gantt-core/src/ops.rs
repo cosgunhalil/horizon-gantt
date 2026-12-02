@@ -9,35 +9,62 @@ use std::mem;
 use chrono::NaiveDate;
 
 use crate::calendar::Calendar;
-use crate::model::{
-    Assignment, Baseline, Link, LinkId, Project, Resource, ResourceId, Task, TaskId, BASELINE_SLOTS,
-};
+use crate::model::{Assignment, BASELINE_SLOTS, Baseline, Link, LinkId, Project, Resource, ResourceId, Task, TaskId};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
     /// Replace the task with the same id (its outline level must not change).
     UpdateTask(Task),
-    InsertTasks { at: usize, tasks: Vec<Task> },
+    InsertTasks {
+        at: usize,
+        tasks: Vec<Task>,
+    },
     /// Remove rows `at..at+count`. No links or assignments may refer to them.
-    RemoveTasks { at: usize, count: usize },
-    SetLevels { at: usize, levels: Vec<u32> },
+    RemoveTasks {
+        at: usize,
+        count: usize,
+    },
+    SetLevels {
+        at: usize,
+        levels: Vec<u32>,
+    },
     /// Remove rows `from..from+len` and re-insert them so they start at row `to`.
-    MoveBlock { from: usize, len: usize, to: usize },
+    MoveBlock {
+        from: usize,
+        len: usize,
+        to: usize,
+    },
     /// Like `MoveBlock`, and also gives the moved rows new outline levels (one per
     /// row), so a drag-and-drop between levels is a single valid step.
-    MoveBlockToLevels { from: usize, to: usize, levels: Vec<u32> },
+    MoveBlockToLevels {
+        from: usize,
+        to: usize,
+        levels: Vec<u32>,
+    },
     AddLink(Link),
     RemoveLink(LinkId),
     UpdateLink(Link),
-    InsertResource { at: usize, resource: Resource },
+    InsertResource {
+        at: usize,
+        resource: Resource,
+    },
     RemoveResource(ResourceId),
     UpdateResource(Resource),
     AddAssignment(Assignment),
-    RemoveAssignment { task: TaskId, resource: ResourceId },
+    RemoveAssignment {
+        task: TaskId,
+        resource: ResourceId,
+    },
     UpdateAssignment(Assignment),
     SetCalendar(Calendar),
-    SetProjectInfo { name: String, start: NaiveDate },
-    SetBaseline { slot: u8, baseline: Option<Baseline> },
+    SetProjectInfo {
+        name: String,
+        start: NaiveDate,
+    },
+    SetBaseline {
+        slot: u8,
+        baseline: Option<Baseline>,
+    },
     /// Applied in order; if one fails the earlier ones are rolled back.
     Batch(Vec<Op>),
 }
@@ -107,8 +134,7 @@ impl Op {
                 if at + count > p.tasks.len() {
                     return Err(OpError::OutOfRange);
                 }
-                let ids: std::collections::HashSet<TaskId> =
-                    p.tasks[at..at + count].iter().map(|t| t.id).collect();
+                let ids: std::collections::HashSet<TaskId> = p.tasks[at..at + count].iter().map(|t| t.id).collect();
                 if p.links.iter().any(|l| ids.contains(&l.pred) || ids.contains(&l.succ))
                     || p.assignments.iter().any(|a| ids.contains(&a.task))
                 {
@@ -156,7 +182,11 @@ impl Op {
                     mv(p, to, from);
                     return Err(e);
                 }
-                Ok(Op::MoveBlock { from: to, len, to: from })
+                Ok(Op::MoveBlock {
+                    from: to,
+                    len,
+                    to: from,
+                })
             }
             Op::MoveBlockToLevels { from, to, levels } => {
                 let n = p.tasks.len();
@@ -166,7 +196,11 @@ impl Op {
                 }
                 let mv = |p: &mut Project, from: usize, to: usize, levels: &[u32]| -> Vec<u32> {
                     let mut block: Vec<Task> = p.data_mut().tasks.drain(from..from + len).collect();
-                    let old = block.iter_mut().zip(levels).map(|(t, l)| mem::replace(&mut t.level, *l)).collect();
+                    let old = block
+                        .iter_mut()
+                        .zip(levels)
+                        .map(|(t, l)| mem::replace(&mut t.level, *l))
+                        .collect();
                     p.data_mut().tasks.splice(to..to, block);
                     p.rebuild_index();
                     old
@@ -176,7 +210,11 @@ impl Op {
                     mv(p, to, from, &old);
                     return Err(e);
                 }
-                Ok(Op::MoveBlockToLevels { from: to, to: from, levels: old })
+                Ok(Op::MoveBlockToLevels {
+                    from: to,
+                    to: from,
+                    levels: old,
+                })
             }
             Op::AddLink(link) => {
                 if p.position(link.pred).is_none() || p.position(link.succ).is_none() {
@@ -196,7 +234,11 @@ impl Op {
                 if p.position(link.pred).is_none() || p.position(link.succ).is_none() {
                     return Err(OpError::UnknownTask);
                 }
-                let i = p.links.iter().position(|l| l.id == link.id).ok_or(OpError::UnknownLink)?;
+                let i = p
+                    .links
+                    .iter()
+                    .position(|l| l.id == link.id)
+                    .ok_or(OpError::UnknownLink)?;
                 Ok(Op::UpdateLink(mem::replace(&mut p.data_mut().links[i], link)))
             }
             Op::InsertResource { at, resource } => {
@@ -211,7 +253,11 @@ impl Op {
                 Ok(Op::RemoveResource(id))
             }
             Op::RemoveResource(id) => {
-                let at = p.resources.iter().position(|r| r.id == id).ok_or(OpError::UnknownResource)?;
+                let at = p
+                    .resources
+                    .iter()
+                    .position(|r| r.id == id)
+                    .ok_or(OpError::UnknownResource)?;
                 if p.assignments.iter().any(|a| a.resource == id) {
                     return Err(OpError::StillReferenced);
                 }
@@ -224,7 +270,10 @@ impl Op {
                     .iter()
                     .position(|r| r.id == resource.id)
                     .ok_or(OpError::UnknownResource)?;
-                Ok(Op::UpdateResource(mem::replace(&mut p.data_mut().resources[i], resource)))
+                Ok(Op::UpdateResource(mem::replace(
+                    &mut p.data_mut().resources[i],
+                    resource,
+                )))
             }
             Op::AddAssignment(a) => {
                 if p.position(a.task).is_none() {
@@ -233,7 +282,10 @@ impl Op {
                 if p.resource(a.resource).is_none() {
                     return Err(OpError::UnknownResource);
                 }
-                if p.assignments.iter().any(|x| x.task == a.task && x.resource == a.resource) {
+                if p.assignments
+                    .iter()
+                    .any(|x| x.task == a.task && x.resource == a.resource)
+                {
                     return Err(OpError::DuplicateId);
                 }
                 p.data_mut().assignments.push(a);
@@ -318,11 +370,18 @@ mod tests {
         let mut p = base();
         let original = p.data().clone();
         let ops = vec![
-            Op::SetLevels { at: 1, levels: vec![1, 1] },
+            Op::SetLevels {
+                at: 1,
+                levels: vec![1, 1],
+            },
             // Move the whole subtree T1 { T2, T3 } below T4.
             Op::MoveBlock { from: 0, len: 3, to: 1 },
             // Make that subtree a child of T4: T4 { T1 { T2, T3 } }.
-            Op::MoveBlockToLevels { from: 1, to: 1, levels: vec![1, 2, 2] },
+            Op::MoveBlockToLevels {
+                from: 1,
+                to: 1,
+                levels: vec![1, 2, 2],
+            },
             Op::AddLink(Link {
                 id: LinkId(100),
                 pred: TaskId(1),
@@ -350,7 +409,10 @@ mod tests {
     fn invalid_outline_is_rejected_and_rolled_back() {
         let mut p = base();
         let original = p.data().clone();
-        assert_eq!(Op::SetLevels { at: 1, levels: vec![2] }.apply(&mut p), Err(OpError::InvalidOutline));
+        assert_eq!(
+            Op::SetLevels { at: 1, levels: vec![2] }.apply(&mut p),
+            Err(OpError::InvalidOutline)
+        );
         let batch = Op::Batch(vec![
             Op::SetLevels { at: 1, levels: vec![1] },
             Op::RemoveTasks { at: 9, count: 1 },

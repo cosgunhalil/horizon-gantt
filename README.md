@@ -12,7 +12,7 @@ runs fully offline, and handles plans of around 10,000 tasks.
 
 ## Build and run
 
-Requirements: Rust 1.89+ with the MSVC toolchain (`rustup show` should list `x86_64-pc-windows-msvc`).
+Requirements: Rust 1.95+ with the MSVC toolchain (`rustup show` should list `x86_64-pc-windows-msvc`).
 
 ```powershell
 cargo run                 # debug build, starts the app with a sample project
@@ -105,7 +105,7 @@ in each `#[cfg(test)]` module.
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test
 and write commit messages, and follow the [code of conduct](CODE_OF_CONDUCT.md). Report security
 problems privately as described in [SECURITY.md](SECURITY.md). Notable changes are listed in
-[CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md); [RELEASING.md](RELEASING.md) explains how a release is cut and published.
 
 ## License
 

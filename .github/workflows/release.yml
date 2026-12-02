@@ -1,0 +1,121 @@
+# Release pipeline. Pushing a version tag (v0.1.0, v1.2.3, …) tests and builds
+# the Windows app and publishes a GitHub Release with two downloads:
+#   horizon-gantt-vX.Y.Z-windows-x64.exe  the app, ready to run
+#   horizon-gantt-vX.Y.Z-windows-x64.zip  the app, README, changelog and licences
+# The release text is the version's section of CHANGELOG.md, which
+# scripts/release.ps1 writes when it bumps the version and creates the tag.
+# See RELEASING.md.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# contents: create the release and upload the files.
+# id-token + attestations: sign build provenance for the files.
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+# Never run two releases of the same tag at once.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-publish:
+    name: Build and publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      # The tag must name the version the app reports (Help → About).
+      # scripts/release.ps1 bumps the version and tags the same commit, so this
+      # only trips when a tag is pushed by hand before the bump.
+      - name: Check the tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json).packages |
+            Where-Object name -eq 'horizon-gantt' | Select-Object -ExpandProperty version
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            Write-Error ("Tag ${{ github.ref_name }} does not match Cargo.toml version $version. " +
+              "Cut releases with scripts/release.ps1, which bumps the version and tags the same commit.")
+            exit 1
+          }
+
+      # Never ship from a commit that fails the suite, even if CI was skipped.
+      - name: Tests
+        run: cargo test --workspace --locked
+
+      - name: Build release binary
+        run: cargo build --release --locked -p horizon-gantt
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "horizon-gantt-${{ github.ref_name }}-windows-x64"
+          Copy-Item target/release/horizon-gantt.exe "$name.exe"
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item target/release/horizon-gantt.exe, README.md, CHANGELOG.md, LICENSE-MIT, LICENSE-APACHE $name
+          Compress-Archive -Path $name -DestinationPath "$name.zip"
+          "ASSET_NAME=$name" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Write release notes
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $override = "docs/release-notes/$tag.md"
+          if (Test-Path $override) {
+            Copy-Item $override release-notes.md
+            exit 0
+          }
+          # The version's section of CHANGELOG.md, without its heading.
+          $version = $tag.Substring(1)
+          $lines = Get-Content CHANGELOG.md -Encoding utf8
+          $start = ($lines | Select-String -SimpleMatch "## [$version]" | Select-Object -First 1).LineNumber
+          $section = @()
+          if ($start) {
+            foreach ($line in $lines[$start..($lines.Count - 1)]) {
+              if ($line.StartsWith('## [')) { break }
+              $section += $line
+            }
+          }
+          $section = (($section -join "`n").Trim()) -split "`n"
+          if (-not ($section -join '').Trim()) { $section = @("See the commits since the previous release.") }
+          $notes = @(
+            "**Windows only.** Download ``$env:ASSET_NAME.exe`` and run it, or the ``.zip``, which also has the README, the changelog and the licences.",
+            "",
+            "The files aren't code-signed yet, so Windows may ask you to confirm the first time. Check a download came from this repository's CI with ``gh attestation verify <file> --repo ${{ github.repository }}``.",
+            ""
+          ) + $section
+          $notes | Set-Content release-notes.md -Encoding utf8
+
+      # Signed provenance: anyone can verify the files were built by this
+      # workflow from this repository (gh attestation verify <file> --repo <owner/repo>).
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            ${{ env.ASSET_NAME }}.exe
+            ${{ env.ASSET_NAME }}.zip
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${{ github.ref_name }}"
+          "$env:ASSET_NAME.exe" "$env:ASSET_NAME.zip"
+          --title "Horizon Gantt ${{ github.ref_name }}"
+          --notes-file release-notes.md

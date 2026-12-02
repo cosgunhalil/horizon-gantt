@@ -81,18 +81,22 @@ pub fn export(doc: &Document, path: &Path) -> Result<(), IoError> {
                 if summary {
                     fmt = fmt.set_bold();
                 }
-                ws.write_string_with_format(r as u32 + 1, c, cell.to_text(), &fmt).map_err(xerr)?;
+                ws.write_string_with_format(r as u32 + 1, c, cell.to_text(), &fmt)
+                    .map_err(xerr)?;
             } else {
                 write_cell(ws, r as u32 + 1, c, cell, &f, summary).map_err(xerr)?;
             }
         }
     }
-    let widths = [6.0, 8.0, 8.0, 40.0, 9.0, 10.0, 12.0, 12.0, 11.0, 16.0, 28.0, 10.0, 13.0, 12.0, 40.0];
+    let widths = [
+        6.0, 8.0, 8.0, 40.0, 9.0, 10.0, 12.0, 12.0, 11.0, 16.0, 28.0, 10.0, 13.0, 12.0, 40.0,
+    ];
     for (c, w) in widths.iter().enumerate() {
         ws.set_column_width(c as u16, *w).map_err(xerr)?;
     }
     if !tasks.rows.is_empty() {
-        ws.autofilter(0, 0, tasks.rows.len() as u32, tasks.headers.len() as u16 - 1).map_err(xerr)?;
+        ws.autofilter(0, 0, tasks.rows.len() as u32, tasks.headers.len() as u16 - 1)
+            .map_err(xerr)?;
     }
 
     // Resources
@@ -149,7 +153,12 @@ fn sheet_table(rows: Vec<Vec<Cell>>) -> Table {
 pub fn import(path: &Path, default_name: &str, today: NaiveDate) -> Result<ImportResult, IoError> {
     let mut wb = open_workbook_auto(path).map_err(|e| IoError::Excel(e.to_string()))?;
     let names = wb.sheet_names();
-    let find = |wanted: &[&str]| names.iter().find(|n| wanted.iter().any(|w| norm(n) == norm(w))).cloned();
+    let find = |wanted: &[&str]| {
+        names
+            .iter()
+            .find(|n| wanted.iter().any(|w| norm(n) == norm(w)))
+            .cloned()
+    };
     let mut read = |name: &str| -> Result<Vec<Vec<Cell>>, IoError> {
         let range = wb.worksheet_range(name).map_err(|e| IoError::Excel(e.to_string()))?;
         Ok(range.rows().map(|r| r.iter().map(to_cell).collect()).collect())

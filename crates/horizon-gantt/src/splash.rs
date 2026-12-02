@@ -26,7 +26,10 @@ const TRACK: Color32 = Color32::from_rgb(226, 232, 242);
 
 /// The window as the splash card.
 pub fn viewport(builder: ViewportBuilder) -> ViewportBuilder {
-    builder.with_inner_size(SIZE).with_decorations(false).with_resizable(false)
+    builder
+        .with_inner_size(SIZE)
+        .with_decorations(false)
+        .with_resizable(false)
 }
 
 /// The window as the normal main window.
@@ -44,7 +47,10 @@ pub struct Splash {
 
 impl Splash {
     pub fn new() -> Self {
-        Self { start: None, logo: None }
+        Self {
+            start: None,
+            logo: None,
+        }
     }
 
     /// Draws the splash. Returns `true` once it's over (the window has been asked
@@ -54,7 +60,12 @@ impl Splash {
         let now = ctx.input(|i| i.time);
         let start = *self.start.get_or_insert(now);
         let progress = ((now - start) / DURATION).clamp(0.0, 1.0) as f32;
-        let skip = ctx.input(|i| i.pointer.any_click() || i.events.iter().any(|e| matches!(e, egui::Event::Key { pressed: true, .. })));
+        let skip = ctx.input(|i| {
+            i.pointer.any_click()
+                || i.events
+                    .iter()
+                    .any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
+        });
         if progress >= 1.0 || skip {
             become_main_window(&ctx);
             return true;
@@ -64,7 +75,10 @@ impl Splash {
         egui::CentralPanel::no_frame().show(ui, |ui| {
             let rect = ui.max_rect();
             // The borderless window can be dragged by the card.
-            if ui.interact(rect, egui::Id::unique("splash-drag"), Sense::drag()).drag_started() {
+            if ui
+                .interact(rect, egui::Id::unique("splash-drag"), Sense::drag())
+                .drag_started()
+            {
                 ctx.send_viewport_cmd(ViewportCommand::StartDrag);
             }
             let p = ui.painter();
@@ -72,8 +86,14 @@ impl Splash {
             p.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(1.0, BORDER), StrokeKind::Inside);
 
             let logo_size = 112.0;
-            let logo_rect = Rect::from_center_size(pos2(rect.center().x, rect.top() + 104.0), vec2(logo_size, logo_size));
-            p.image(logo.id(), logo_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            let logo_rect =
+                Rect::from_center_size(pos2(rect.center().x, rect.top() + 104.0), vec2(logo_size, logo_size));
+            p.image(
+                logo.id(),
+                logo_rect,
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
             p.text(
                 pos2(rect.center().x, logo_rect.bottom() + 34.0),
                 Align2::CENTER_CENTER,
@@ -103,9 +123,15 @@ impl Splash {
                 WEAK,
             );
             // Progress line along the bottom edge.
-            let track = Rect::from_min_max(pos2(rect.left() + 1.0, rect.bottom() - 5.0), pos2(rect.right() - 1.0, rect.bottom() - 1.0));
+            let track = Rect::from_min_max(
+                pos2(rect.left() + 1.0, rect.bottom() - 5.0),
+                pos2(rect.right() - 1.0, rect.bottom() - 1.0),
+            );
             p.rect_filled(track, CornerRadius::ZERO, TRACK);
-            let done = Rect::from_min_max(track.min, pos2(track.left() + track.width() * ease(progress), track.bottom()));
+            let done = Rect::from_min_max(
+                track.min,
+                pos2(track.left() + track.width() * ease(progress), track.bottom()),
+            );
             p.rect_filled(done, CornerRadius::ZERO, ACCENT);
         });
         ctx.request_repaint();

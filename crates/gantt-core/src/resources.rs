@@ -54,13 +54,14 @@ pub fn resource_loads(project: &Project, schedule: &Schedule) -> Vec<ResourceLoa
                     i += 1;
                 }
                 if let Some(&(next, _)) = ev.get(i)
-                    && load > 0 {
-                        segments.push(LoadSegment {
-                            start: at,
-                            end: next,
-                            units: load as u32,
-                        });
-                    }
+                    && load > 0
+                {
+                    segments.push(LoadSegment {
+                        start: at,
+                        end: next,
+                        units: load as u32,
+                    });
+                }
             }
             let peak = segments.iter().map(|s| s.units).max().unwrap_or(0);
             ResourceLoad {
@@ -77,7 +78,9 @@ pub fn resource_loads(project: &Project, schedule: &Schedule) -> Vec<ResourceLoa
 pub fn overallocated_tasks(project: &Project, schedule: &Schedule, loads: &[ResourceLoad]) -> HashSet<TaskId> {
     let mut out = HashSet::new();
     for load in loads.iter().filter(|l| l.overallocated) {
-        let Some(res) = project.resource(load.resource) else { continue };
+        let Some(res) = project.resource(load.resource) else {
+            continue;
+        };
         let hot: Vec<&LoadSegment> = load.segments.iter().filter(|s| s.units > res.max_units).collect();
         for a in project.assignments.iter().filter(|a| a.resource == load.resource) {
             let Some(p) = project.position(a.task) else { continue };

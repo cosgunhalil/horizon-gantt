@@ -1,0 +1,2 @@
+# Lines up to 120 columns; everything else is rustfmt default.
+max_width = 120

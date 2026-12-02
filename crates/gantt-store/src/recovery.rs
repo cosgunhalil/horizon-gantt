@@ -104,7 +104,9 @@ impl RecoveryStore {
 
     /// Snapshots from sessions that are no longer running, newest first.
     pub fn orphans(&self) -> Vec<RecoveryEntry> {
-        let Ok(read) = fs::read_dir(&self.dir) else { return Vec::new() };
+        let Ok(read) = fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
         let mut out = Vec::new();
         for entry in read.flatten() {
             let path = entry.path();
@@ -122,9 +124,16 @@ impl RecoveryStore {
             if path.extension().is_none_or(|e| e != "meta") {
                 continue;
             }
-            let Some(id) = path.file_stem().map(|s| s.to_string_lossy().into_owned()) else { continue };
+            let Some(id) = path.file_stem().map(|s| s.to_string_lossy().into_owned()) else {
+                continue;
+            };
             let (data, meta, lock_path) = paths(&self.dir, &id);
-            let Ok(lock) = File::options().create(true).truncate(false).write(true).open(&lock_path) else {
+            let Ok(lock) = File::options()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(&lock_path)
+            else {
                 continue;
             };
             match lock.try_lock() {
@@ -227,7 +236,10 @@ mod tests {
     }
 
     fn project() -> Project {
-        let mut doc = Document::new(Project::new("Unsaved work", NaiveDate::from_ymd_opt(2026, 12, 7).unwrap()));
+        let mut doc = Document::new(Project::new(
+            "Unsaved work",
+            NaiveDate::from_ymd_opt(2026, 12, 7).unwrap(),
+        ));
         doc.insert_task(0, "Important task").unwrap();
         doc.project().clone()
     }

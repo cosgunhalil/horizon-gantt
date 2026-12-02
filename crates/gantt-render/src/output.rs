@@ -9,8 +9,8 @@ use krilla::page::PageSettings;
 use krilla_svg::{SurfaceExt, SvgSettings};
 use resvg::{tiny_skia, usvg};
 
-use crate::scene::Page;
 use crate::RenderError;
+use crate::scene::Page;
 
 /// Largest raster we create (≈ 480 MB of RGBA would be far too much).
 pub const MAX_PIXELS: f64 = 120_000_000.0;
@@ -55,7 +55,11 @@ pub fn rasterize(page: &Page, scale: f64) -> Result<tiny_skia::Pixmap, RenderErr
     let h = (page.height * scale).ceil().max(1.0) as u32;
     let mut pixmap = tiny_skia::Pixmap::new(w, h).ok_or(RenderError::TooLarge)?;
     pixmap.fill(tiny_skia::Color::WHITE);
-    resvg::render(&tree, tiny_skia::Transform::from_scale(scale as f32, scale as f32), &mut pixmap.as_mut());
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale as f32, scale as f32),
+        &mut pixmap.as_mut(),
+    );
     Ok(pixmap)
 }
 

@@ -7,8 +7,8 @@ use chrono::NaiveDate;
 
 use crate::calendar::Calendar;
 use crate::model::{
-    Assignment, Baseline, BaselineEntry, Constraint, Link, LinkId, LinkKind, Project, Resource,
-    ResourceId, ScheduleMode, Task, TaskId,
+    Assignment, Baseline, BaselineEntry, Constraint, Link, LinkId, LinkKind, Project, Resource, ResourceId,
+    ScheduleMode, Task, TaskId,
 };
 use crate::ops::{Op, OpError};
 use crate::schedule::{self, LinkProblem, Schedule};
@@ -170,20 +170,11 @@ impl Document {
     pub fn insert_task(&mut self, at: usize, name: &str) -> Result<TaskId, CommandError> {
         let tasks = &self.project.tasks;
         let at = at.min(tasks.len());
-        let level = tasks
-            .get(at)
-            .or_else(|| tasks.last())
-            .map_or(0, |t| t.level);
+        let level = tasks.get(at).or_else(|| tasks.last()).map_or(0, |t| t.level);
         let id = TaskId(self.project.alloc_id());
         let mut task = Task::new(id, name, self.project.start, 1);
         task.level = level;
-        self.execute(
-            "Insert task",
-            Op::InsertTasks {
-                at,
-                tasks: vec![task],
-            },
-        )?;
+        self.execute("Insert task", Op::InsertTasks { at, tasks: vec![task] })?;
         Ok(id)
     }
 
@@ -197,8 +188,7 @@ impl Document {
         if rows.is_empty() {
             return Err(CommandError::NothingToDo);
         }
-        let doomed: std::collections::HashSet<TaskId> =
-            rows.iter().map(|&r| self.project.tasks[r].id).collect();
+        let doomed: std::collections::HashSet<TaskId> = rows.iter().map(|&r| self.project.tasks[r].id).collect();
         let mut ops: Vec<Op> = self
             .project
             .links
@@ -230,7 +220,11 @@ impl Document {
                 .rev()
                 .map(|(at, count)| Op::RemoveTasks { at, count }),
         );
-        let label = if doomed.len() == 1 { "Delete task" } else { "Delete tasks" };
+        let label = if doomed.len() == 1 {
+            "Delete task"
+        } else {
+            "Delete tasks"
+        };
         self.execute(label, Op::Batch(ops))
     }
 
@@ -343,12 +337,7 @@ impl Document {
     }
 
     /// Edits a task through a closure as one undoable step.
-    pub fn update_task(
-        &mut self,
-        id: TaskId,
-        label: &str,
-        f: impl FnOnce(&mut Task),
-    ) -> Result<(), CommandError> {
+    pub fn update_task(&mut self, id: TaskId, label: &str, f: impl FnOnce(&mut Task)) -> Result<(), CommandError> {
         let old = self.project.task(id).ok_or(OpError::UnknownTask)?;
         let mut task = old.clone();
         f(&mut task);
@@ -440,13 +429,7 @@ impl Document {
         schedule::link_problem(&self.project, pred, succ, kind)
     }
 
-    pub fn add_link(
-        &mut self,
-        pred: TaskId,
-        succ: TaskId,
-        kind: LinkKind,
-        lag: i32,
-    ) -> Result<LinkId, CommandError> {
+    pub fn add_link(&mut self, pred: TaskId, succ: TaskId, kind: LinkKind, lag: i32) -> Result<LinkId, CommandError> {
         if let Some(problem) = self.link_problem(pred, succ, kind) {
             return Err(problem.into());
         }
@@ -485,7 +468,10 @@ impl Document {
     fn transaction(
         &mut self,
         label: &str,
-        f: impl FnOnce(&mut Project, &mut dyn FnMut(&mut Project, Op) -> Result<(), CommandError>) -> Result<(), CommandError>,
+        f: impl FnOnce(
+            &mut Project,
+            &mut dyn FnMut(&mut Project, Op) -> Result<(), CommandError>,
+        ) -> Result<(), CommandError>,
     ) -> Result<(), CommandError> {
         let mut inverses: Vec<Op> = Vec::new();
         let result = {
@@ -596,7 +582,16 @@ impl Document {
                     return Err(problem.into());
                 }
                 let id = LinkId(p.alloc_id());
-                apply(p, Op::AddLink(Link { id, pred, succ: task, kind, lag }))?;
+                apply(
+                    p,
+                    Op::AddLink(Link {
+                        id,
+                        pred,
+                        succ: task,
+                        kind,
+                        lag,
+                    }),
+                )?;
             }
             Ok(())
         })
@@ -795,19 +790,24 @@ mod tests {
     fn move_task_before_a_row() {
         let (mut doc, ids) = doc_with(5);
         doc.indent(&[ids[1], ids[2]]).unwrap(); // T1 { T2, T3 }, T4, T5
-        let outline = |doc: &Document| -> Vec<(TaskId, u32)> {
-            doc.project().tasks.iter().map(|t| (t.id, t.level)).collect()
-        };
+        let outline =
+            |doc: &Document| -> Vec<(TaskId, u32)> { doc.project().tasks.iter().map(|t| (t.id, t.level)).collect() };
         let start = outline(&doc);
         // T5 dropped above T2 becomes T1's first child.
         doc.move_task_before(ids[4], 1).unwrap();
-        assert_eq!(outline(&doc), [(ids[0], 0), (ids[4], 1), (ids[1], 1), (ids[2], 1), (ids[3], 0)]);
+        assert_eq!(
+            outline(&doc),
+            [(ids[0], 0), (ids[4], 1), (ids[1], 1), (ids[2], 1), (ids[3], 0)]
+        );
         assert_eq!(doc.undo_label(), Some("Move task"));
         assert!(doc.undo());
         assert_eq!(outline(&doc), start);
         // A summary moves with its subtasks; dropping at the end makes it top level.
         doc.move_task_before(ids[0], 5).unwrap();
-        assert_eq!(outline(&doc), [(ids[3], 0), (ids[4], 0), (ids[0], 0), (ids[1], 1), (ids[2], 1)]);
+        assert_eq!(
+            outline(&doc),
+            [(ids[3], 0), (ids[4], 0), (ids[0], 0), (ids[1], 1), (ids[2], 1)]
+        );
         assert!(doc.undo());
         // Not into its own subtree, and not onto itself.
         assert_eq!(doc.move_task_before(ids[0], 2), Err(CommandError::NothingToDo));
@@ -816,7 +816,10 @@ mod tests {
         assert_eq!(doc.move_task_before(ids[3], 3), Err(CommandError::NothingToDo));
         // A subtask dropped above a top-level task leaves its summary.
         doc.move_task_before(ids[1], 3).unwrap();
-        assert_eq!(outline(&doc), [(ids[0], 0), (ids[2], 1), (ids[1], 0), (ids[3], 0), (ids[4], 0)]);
+        assert_eq!(
+            outline(&doc),
+            [(ids[0], 0), (ids[2], 1), (ids[1], 0), (ids[3], 0), (ids[4], 0)]
+        );
     }
 
     #[test]
@@ -865,8 +868,13 @@ mod tests {
         doc.unlink_tasks(&[ids[2]]).unwrap();
         doc.link_tasks(&ids).unwrap();
         assert_eq!(doc.project().links.len(), 2);
-        doc.set_predecessors(ids[2], &[(ids[0], LinkKind::StartToStart, 2)]).unwrap();
-        let preds: Vec<_> = doc.project().links_into(ids[2]).map(|l| (l.pred, l.kind, l.lag)).collect();
+        doc.set_predecessors(ids[2], &[(ids[0], LinkKind::StartToStart, 2)])
+            .unwrap();
+        let preds: Vec<_> = doc
+            .project()
+            .links_into(ids[2])
+            .map(|l| (l.pred, l.kind, l.lag))
+            .collect();
         assert_eq!(preds, [(ids[0], LinkKind::StartToStart, 2)]);
         doc.undo();
         assert_eq!(doc.project().links_into(ids[2]).count(), 1);

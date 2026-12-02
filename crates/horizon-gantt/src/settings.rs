@@ -92,6 +92,12 @@ mod tests {
             splash: false,
         };
         assert_eq!(Settings::parse(&s.to_text()), s);
-        assert_eq!(Settings::parse("garbage\ninterval_minutes=999"), Settings { interval_minutes: 60, ..Settings::default() });
+        assert_eq!(
+            Settings::parse("garbage\ninterval_minutes=999"),
+            Settings {
+                interval_minutes: 60,
+                ..Settings::default()
+            }
+        );
     }
 }
