@@ -1,0 +1,26 @@
+[package]
+name = "gantt-render"
+description = "Renders Horizon Gantt charts to SVG, PNG and PDF, and prints them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gantt-core.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+resvg = "0.47"
+krilla = "0.8.2"
+krilla-svg = "0.8.1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_System_Memory",
+    "Win32_UI_Controls_Dialogs",
+] }
+
+[dev-dependencies]
+gantt-io.workspace = true

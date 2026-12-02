@@ -1,0 +1,12 @@
+[package]
+name = "gantt-store"
+description = "SQLite (.hgantt) project file format for Horizon Gantt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gantt-core.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+rusqlite.workspace = true

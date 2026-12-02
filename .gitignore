@@ -1,0 +1,45 @@
+# ---- Rust / Cargo ----
+# Build output (debug/release builds, test binaries, incremental caches).
+/target/
+# Backup files written by rustfmt.
+**/*.rs.bk
+# MSVC debug symbols, if a build is copied out of target/.
+*.pdb
+# Cargo.lock is committed: this workspace builds an application, so the lock file
+# pins the exact dependency versions for reproducible builds.
+
+# ---- Horizon Gantt ----
+# Temporary files from atomic saves (written next to the file, then renamed).
+*.hgantt.tmp
+*.meta.tmp
+
+# ---- IDEs ----
+# JetBrains RustRover / IntelliJ: project settings are recreated from Cargo.toml.
+.idea/
+*.iml
+# Visual Studio Code
+.vscode/
+# Visual Studio
+.vs/
+
+# ---- Claude Code ----
+# Agent instructions and local settings stay on this machine.
+/CLAUDE.md
+.claude/settings.local.json
+
+# ---- Secrets ----
+.env
+.env.*
+
+# ---- Operating systems ----
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+# macOS
+.DS_Store
+# Editors' swap and backup files
+*~
+*.swp

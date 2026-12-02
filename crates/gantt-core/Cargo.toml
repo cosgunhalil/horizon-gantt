@@ -1,0 +1,10 @@
+[package]
+name = "gantt-core"
+description = "Project model, working calendar, scheduling engine and undo/redo for Horizon Gantt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chrono.workspace = true
+thiserror.workspace = true

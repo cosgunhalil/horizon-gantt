@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Horizon Gantt: three staggered schedule bars over a sun rising on the horizon. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1D3B8F"/>
+      <stop offset="1" stop-color="#2F6FE4"/>
+    </linearGradient>
+    <clipPath id="above-horizon">
+      <rect x="0" y="0" width="256" height="204"/>
+    </clipPath>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#sky)"/>
+  <!-- sun -->
+  <circle cx="128" cy="205" r="40" fill="#FFB020" clip-path="url(#above-horizon)"/>
+  <!-- schedule bars -->
+  <rect x="44" y="42" width="104" height="30" rx="10" fill="#FFFFFF"/>
+  <rect x="86" y="84" width="104" height="30" rx="10" fill="#FFFFFF"/>
+  <rect x="128" y="126" width="84" height="30" rx="10" fill="#FFFFFF"/>
+  <!-- horizon -->
+  <rect x="36" y="200" width="184" height="10" rx="5" fill="#FFFFFF"/>
+</svg>

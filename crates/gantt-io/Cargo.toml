@@ -1,0 +1,15 @@
+[package]
+name = "gantt-io"
+description = "Import/export for Horizon Gantt: MS Project XML, CSV and Excel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gantt-core.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+roxmltree = "0.21.2"
+csv = "1.4.0"
+rust_xlsxwriter = "0.105.0"
+calamine = "0.39.0"

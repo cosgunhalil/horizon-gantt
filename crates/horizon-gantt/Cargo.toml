@@ -1,0 +1,25 @@
+[package]
+name = "horizon-gantt"
+description = "Horizon Gantt — a fast Gantt chart planner for Windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "horizon-gantt"
+path = "src/main.rs"
+
+[dependencies]
+gantt-core.workspace = true
+gantt-store.workspace = true
+gantt-io.workspace = true
+gantt-render.workspace = true
+chrono.workspace = true
+eframe.workspace = true
+egui_extras.workspace = true
+rfd.workspace = true
+# Same date type egui_extras' date picker uses.
+jiff = { version = "1.0", default-features = false, features = ["std"] }
+
+[build-dependencies]
+winresource = "0.1.34"
