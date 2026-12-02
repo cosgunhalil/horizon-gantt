@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in Horizon Gantt is broken (a crash, wrong dates, a button or dialog that fails)
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If a file imports or exports wrongly (missing tasks, wrong dates or links), use the **File doesn't import or export correctly** template instead.
+        Security problems, such as a file that makes the app run something, go to [private reporting](https://github.com/cosgunhalil/horizon-gantt/security/advisories/new), not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug.
+      placeholder: The app closed when I dragged a task's bar onto a weekend.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we make it happen again? A small made-up project helps; never attach a real plan.
+      placeholder: |
+        1. Open the sample project
+        2. Collapse "Design"
+        3. Drag "Build" above "Discovery"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Horizon Gantt version
+      description: Help → About Horizon Gantt, or the release you downloaded.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2

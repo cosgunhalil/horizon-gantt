@@ -4,6 +4,9 @@ description = "Renders Horizon Gantt charts to SVG, PNG and PDF, and prints them
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
 
 [dependencies]
 gantt-core.workspace = true

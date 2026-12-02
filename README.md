@@ -2,6 +2,14 @@
 
 A fast Gantt chart planner for Windows, written in Rust with [egui](https://github.com/emilk/egui).
 
+Horizon Gantt is a desktop project planner for Windows. Build a schedule of tasks, link
+them with dependencies, and the app works out the dates, the critical path and the slack
+for you. Drag bars to change dates and lengths, and drag rows to reorder them. You can
+assign people and save baselines to compare plan against reality. Projects are saved as
+single files. You can also open and save Markdown, Microsoft Project XML, Excel or CSV
+files, and print the chart or export it as PNG or PDF. It's written in Rust with egui,
+runs fully offline, and handles plans of around 10,000 tasks.
+
 ## Build and run
 
 Requirements: Rust 1.89+ with the MSVC toolchain (`rustup show` should list `x86_64-pc-windows-msvc`).
@@ -91,3 +99,18 @@ in each `#[cfg(test)]` module.
 | `Ctrl+P` | Print |
 | `Ctrl+Shift+F5` | Scroll to selected task |
 | `Ctrl` + `+`/`-`, `Ctrl` + wheel | Zoom timeline |
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test
+and write commit messages, and follow the [code of conduct](CODE_OF_CONDUCT.md). Report security
+problems privately as described in [SECURITY.md](SECURITY.md). Notable changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
+[MIT license](LICENSE-MIT) at your option. Unless you explicitly state
+otherwise, any contribution intentionally submitted for inclusion in the work
+by you, as defined in the Apache-2.0 license, shall be dual licensed as above,
+without any additional terms or conditions.

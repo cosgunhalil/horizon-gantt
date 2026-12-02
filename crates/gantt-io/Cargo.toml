@@ -1,9 +1,12 @@
 [package]
 name = "gantt-io"
-description = "Import/export for Horizon Gantt: MS Project XML, CSV and Excel"
+description = "Import/export for Horizon Gantt: Markdown, MS Project XML, Excel and CSV"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
 
 [dependencies]
 gantt-core.workspace = true

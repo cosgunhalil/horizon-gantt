@@ -1,0 +1,59 @@
+name: File doesn't import or export correctly
+description: A Markdown, Microsoft Project XML, Excel, CSV, PDF or PNG file comes out wrong
+title: "io: "
+labels: ["import-export"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Real plans contain names, clients and budgets. Please attach a **small made-up file** that shows the problem, never the real one.
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Import or export?
+      options:
+        - Import
+        - Export
+        - Both (a round trip loses something)
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options:
+        - Markdown
+        - Microsoft Project XML
+        - Excel (.xlsx / .xls / .ods)
+        - CSV
+        - PDF
+        - PNG or SVG
+        - Print
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Which program made the file, or opens the export?
+      description: For example the app and version the file came from or goes to.
+      placeholder: Microsoft Project 2021, Excel 365, GanttProject 3.3
+  - type: textarea
+    id: what-is-wrong
+    attributes:
+      label: What is wrong?
+      description: Which tasks, dates, links, resources or columns come out wrong, and what they should be. The import report window's messages help too.
+      placeholder: Task 4 should start on 2026-12-07 but imports as 2026-12-04, and its SS link becomes FS.
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: Sample file
+      description: Drag a small made-up file here, or paste its text.
+  - type: input
+    id: version
+    attributes:
+      label: Horizon Gantt version
+      placeholder: v0.1.0
+    validations:
+      required: true

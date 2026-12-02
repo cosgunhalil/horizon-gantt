@@ -4,6 +4,9 @@ description = "Horizon Gantt — a fast Gantt chart planner for Windows"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
 
 [[bin]]
 name = "horizon-gantt"

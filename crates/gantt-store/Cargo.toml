@@ -4,6 +4,9 @@ description = "SQLite (.hgantt) project file format for Horizon Gantt"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
 
 [dependencies]
 gantt-core.workspace = true
