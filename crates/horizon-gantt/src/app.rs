@@ -97,6 +97,8 @@ impl HorizonApp {
         if let Some(w) = autosave_warning {
             app.error(w);
         }
+        app.view.grid_width = app.autosave.settings.grid_width;
+        app.view.column_widths = app.autosave.settings.column_widths;
         app.view.scroll_to_date = Some(app.doc.schedule().project_start);
         if let Some(p) = path {
             app.open_path(&p);
@@ -242,6 +244,24 @@ impl HorizonApp {
     }
 
     /// Returns true if the document was saved.
+    /// Saves the grid and column widths to the settings once a resize has finished,
+    /// so the next start shows the grid the way the user left it.
+    fn remember_layout(&mut self, ctx: &Context) {
+        let s = &self.autosave.settings;
+        if (s.grid_width, s.column_widths) == (self.view.grid_width, self.view.column_widths)
+            || ctx.input(|i| i.pointer.any_down())
+        {
+            return;
+        }
+        let s = &mut self.autosave.settings;
+        s.grid_width = self.view.grid_width;
+        s.column_widths = self.view.column_widths;
+        // Kept in memory even if writing fails, so a broken folder doesn't retry every frame.
+        if let Err(e) = s.save() {
+            self.error(format!("{}: {e}", tr("Could not save the options")));
+        }
+    }
+
     fn save(&mut self) -> bool {
         match self.path.clone() {
             Some(p) => self.save_to(p),
@@ -1171,6 +1191,7 @@ impl eframe::App for HorizonApp {
             Some(AutosaveEvent::Error(e)) => self.error(e),
             None => {}
         }
+        self.remember_layout(&ctx);
         self.update_title(&ctx);
     }
 

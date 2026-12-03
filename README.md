@@ -56,7 +56,8 @@ in each `#[cfg(test)]` module.
 
 - Task grid + timeline with synchronized scrolling, resizable splitter, virtualized rows (10,000+ tasks)
 - Resizable grid columns: drag a header border, or double-click it to fit the column to its longest text;
-  resting the pointer on a cut-off cell for two seconds shows its full text
+  resting the pointer on a cut-off cell for two seconds shows its full text. Column and grid widths are
+  remembered between runs
 - Outline hierarchy: summary tasks roll up dates and duration-weighted % complete; collapse/expand
 - Milestones, deadlines, constraints (SNET, SNLT, FNET, FNLT, MSO, MFO)
 - Dependencies FS/SS/FF/SF with lag/lead; create by dragging the bar's link handle, by `Ctrl+F2`, or by typing `3, 5SS+2d` in the Predecessors column

@@ -316,7 +316,10 @@ impl Autosave {
                 });
             });
         if apply {
-            let new = self.options.take().expect("open");
+            let mut new = self.options.take().expect("open");
+            // The window isn't modal: keep column widths changed while it was open.
+            new.grid_width = self.settings.grid_width;
+            new.column_widths = self.settings.column_widths;
             let changed = new != self.settings;
             self.settings = new;
             if changed {
