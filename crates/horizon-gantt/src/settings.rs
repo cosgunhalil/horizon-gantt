@@ -3,13 +3,10 @@
 
 use std::path::PathBuf;
 
-use crate::state::{DEFAULT_COLUMN_WIDTHS, MIN_COLUMN_WIDTH};
+use crate::state::{DEFAULT_COLUMN_WIDTHS, DEFAULT_GRID_WIDTH, MIN_COLUMN_WIDTH, MIN_GRID_WIDTH};
 
 /// Widest a stored column or grid width may be; anything larger is treated as damage.
 const MAX_STORED_WIDTH: f32 = 10_000.0;
-/// The grid's default and narrowest width.
-pub const DEFAULT_GRID_WIDTH: f32 = 560.0;
-pub const MIN_GRID_WIDTH: f32 = 120.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {

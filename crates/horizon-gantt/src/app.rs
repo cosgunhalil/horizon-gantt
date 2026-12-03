@@ -853,6 +853,13 @@ impl HorizonApp {
                     actions.push(Action::SetAllCollapsed(true));
                     ui.close();
                 }
+                // Also puts the splitter back, since widening a column widens the grid.
+                // The new widths are saved by `remember_layout`.
+                let reset = egui::Button::new(tr("Reset column widths"));
+                if ui.add_enabled(!self.view.has_default_widths(), reset).clicked() {
+                    self.view.reset_widths();
+                    ui.close();
+                }
                 ui.separator();
                 ui.checkbox(&mut self.view.show_critical, tr("Critical path"));
                 let mut show_baseline = self.view.baseline_slot.is_some();

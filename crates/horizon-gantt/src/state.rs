@@ -111,6 +111,10 @@ pub const DEFAULT_COLUMN_WIDTHS: [f32; 8] = [42.0, 230.0, 72.0, 88.0, 88.0, 44.0
 /// The narrowest a grid column can be dragged.
 pub const MIN_COLUMN_WIDTH: f32 = 24.0;
 
+/// Width of the task grid (left of the splitter): by default, and at the least.
+pub const DEFAULT_GRID_WIDTH: f32 = 560.0;
+pub const MIN_GRID_WIDTH: f32 = 120.0;
+
 #[derive(Debug, Clone)]
 pub struct ViewState {
     /// Timeline scale.
@@ -135,7 +139,7 @@ impl Default for ViewState {
             px_per_day: 24.0,
             scroll_x: 0.0,
             scroll_y: 0.0,
-            grid_width: 560.0,
+            grid_width: DEFAULT_GRID_WIDTH,
             column_widths: DEFAULT_COLUMN_WIDTHS,
             row_height: 26.0,
             show_critical: true,
@@ -143,6 +147,19 @@ impl Default for ViewState {
             scroll_to_row: None,
             scroll_to_date: None,
         }
+    }
+}
+
+impl ViewState {
+    /// Whether the grid and its columns have their default widths.
+    pub fn has_default_widths(&self) -> bool {
+        self.grid_width == DEFAULT_GRID_WIDTH && self.column_widths == DEFAULT_COLUMN_WIDTHS
+    }
+
+    /// Puts the grid and its columns back to their default widths.
+    pub fn reset_widths(&mut self) {
+        self.grid_width = DEFAULT_GRID_WIDTH;
+        self.column_widths = DEFAULT_COLUMN_WIDTHS;
     }
 }
 
@@ -225,5 +242,23 @@ impl Derived {
             loads,
             overallocated,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reset_widths_restores_the_defaults() {
+        let mut view = ViewState::default();
+        assert!(view.has_default_widths());
+        view.column_widths[1] = 430.0;
+        view.grid_width = 760.0;
+        assert!(!view.has_default_widths());
+        view.reset_widths();
+        assert!(view.has_default_widths());
+        assert_eq!(view.column_widths, DEFAULT_COLUMN_WIDTHS);
+        assert_eq!(view.grid_width, DEFAULT_GRID_WIDTH);
     }
 }

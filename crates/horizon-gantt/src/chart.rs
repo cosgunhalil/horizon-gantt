@@ -13,7 +13,7 @@ use gantt_core::Document;
 use gantt_core::model::{LinkKind, ScheduleMode, TaskId};
 
 use crate::i18n::tr;
-use crate::state::{Action, Column, Derived, MIN_COLUMN_WIDTH, Selection, ViewState};
+use crate::state::{Action, Column, Derived, MIN_COLUMN_WIDTH, MIN_GRID_WIDTH, Selection, ViewState};
 use crate::theme::Palette;
 use crate::util::{format_date, format_duration, month_long, month_short, weekday_short};
 
@@ -258,7 +258,7 @@ impl Layout {
     fn new(full: Rect, grid_width: f32) -> Self {
         let bottom = full.bottom() - SCROLLBAR;
         let body_top = full.top() + HEADER_H;
-        let gw = grid_width.clamp(120.0, (full.width() - 160.0).max(120.0));
+        let gw = grid_width.clamp(MIN_GRID_WIDTH, (full.width() - 160.0).max(MIN_GRID_WIDTH));
         let grid = Rect::from_min_max(full.min, pos2(full.left() + gw, bottom));
         let splitter = Rect::from_min_max(
             pos2(grid.right(), full.top()),
@@ -380,7 +380,7 @@ pub fn show(ui: &mut Ui, cx: &ChartCtx<'_>, view: &mut ViewState, st: &mut Chart
         });
     }
     if let (Some(Drag::Splitter { width }), Some(d)) = (st.drag, split.total_drag_delta()) {
-        view.grid_width = (width + d.x).max(120.0);
+        view.grid_width = (width + d.x).max(MIN_GRID_WIDTH);
     }
     painter.rect_filled(lay.splitter, 0.0, pal.header_bg);
     painter.line_segment(
@@ -633,7 +633,7 @@ fn text_width(ui: &Ui, text: String, font: FontId) -> f32 {
 fn resize_column(view: &mut ViewState, index: usize, from_width: f32, from_grid_width: f32, to_width: f32) {
     let width = to_width.max(MIN_COLUMN_WIDTH);
     view.column_widths[index] = width;
-    view.grid_width = (from_grid_width + width - from_width).max(120.0);
+    view.grid_width = (from_grid_width + width - from_width).max(MIN_GRID_WIDTH);
 }
 
 /// Drags the borders between the grid's column headers to resize the columns; a
