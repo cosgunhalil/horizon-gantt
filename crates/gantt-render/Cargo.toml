@@ -12,7 +12,7 @@ authors.workspace = true
 gantt-core.workspace = true
 chrono.workspace = true
 thiserror.workspace = true
-resvg = "0.47"
+resvg = "0.50"
 krilla = "0.8.2"
 krilla-svg = "0.8.1"
 
