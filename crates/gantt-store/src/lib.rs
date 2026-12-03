@@ -16,6 +16,7 @@ use gantt_core::model::{
 use rusqlite::{Connection, OpenFlags, params};
 
 pub mod recovery;
+pub mod sync;
 
 /// File extension (without the dot).
 pub const EXTENSION: &str = "hgantt";

@@ -6,6 +6,7 @@ mod autosave;
 mod chart;
 mod details;
 mod dialogs;
+mod drive_ui;
 mod i18n;
 mod logo;
 mod output_dialog;

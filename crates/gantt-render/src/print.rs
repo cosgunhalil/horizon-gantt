@@ -113,7 +113,7 @@ impl Printer {
         let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
         // GDI wants BGRA; the page is opaque so premultiplication doesn't matter.
         let mut bgra = pixmap.data().to_vec();
-        for px in bgra.chunks_exact_mut(4) {
+        for px in bgra.as_chunks_mut::<4>().0 {
             px.swap(0, 2);
         }
         let bmi = BITMAPINFO {

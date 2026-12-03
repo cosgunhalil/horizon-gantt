@@ -1,8 +1,9 @@
 # Releasing Horizon Gantt
 
 A release is a version tag. You prepare it with one script and push the tag;
-CI builds the Windows exe and publishes it. No bots, tokens or secrets are
-involved.
+CI builds the Windows exe and publishes it. No bots or tokens are involved;
+the only secrets are the optional Google Drive client (see step 4 of the
+one-time setup).
 
 | File | Job |
 |---|---|
@@ -120,6 +121,11 @@ After creating the repository and pushing `main`:
    GitHub runs one or the other).
 3. **Settings → Branches:** optionally protect `main` and require the CI
    checks "Test and lint" and "Builds on the minimum Rust (1.95)".
+4. **Settings → Secrets and variables → Actions:** for Google Drive support in
+   releases, add `HORIZON_GANTT_GOOGLE_CLIENT_ID` and
+   `HORIZON_GANTT_GOOGLE_CLIENT_SECRET` (how to get them:
+   [docs/google-drive.md](docs/google-drive.md)). Without them releases build
+   fine, just without Drive.
 
 ## After every release: the antivirus check
 

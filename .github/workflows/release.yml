@@ -58,8 +58,13 @@ jobs:
       - name: Tests
         run: cargo test --workspace --locked
 
+      # The Google Drive OAuth client (docs/google-drive.md). Without these secrets
+      # the release still builds; its Google Drive menu says it isn't set up.
       - name: Build release binary
         run: cargo build --release --locked -p horizon-gantt
+        env:
+          HORIZON_GANTT_GOOGLE_CLIENT_ID: ${{ secrets.HORIZON_GANTT_GOOGLE_CLIENT_ID }}
+          HORIZON_GANTT_GOOGLE_CLIENT_SECRET: ${{ secrets.HORIZON_GANTT_GOOGLE_CLIENT_SECRET }}
 
       - name: Package
         shell: pwsh

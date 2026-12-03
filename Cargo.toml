@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/gantt-core", "crates/gantt-store", "crates/gantt-io", "crates/gantt-render", "crates/horizon-gantt"]
+members = ["crates/gantt-core", "crates/gantt-store", "crates/gantt-io", "crates/gantt-render", "crates/gantt-drive", "crates/horizon-gantt"]
 default-members = ["crates/horizon-gantt"]
 
 [workspace.package]
@@ -16,6 +16,7 @@ gantt-core = { path = "crates/gantt-core" }
 gantt-store = { path = "crates/gantt-store" }
 gantt-io = { path = "crates/gantt-io" }
 gantt-render = { path = "crates/gantt-render" }
+gantt-drive = { path = "crates/gantt-drive" }
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 thiserror = "2.0.21"
 rusqlite = { version = "0.43.0", features = ["bundled"] }

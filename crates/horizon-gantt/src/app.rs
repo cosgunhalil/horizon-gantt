@@ -8,11 +8,13 @@ use eframe::egui::{self, Context, Key, KeyboardShortcut, Modifiers, RichText, Ui
 use gantt_core::model::{Project, TaskId};
 use gantt_core::schedule::ScheduleWarning;
 use gantt_core::{CommandError, Document};
+use gantt_store::sync::{Fingerprint, LockOwner, ProjectLock};
 
 use crate::autosave::{Autosave, AutosaveEvent};
 use crate::chart::{self, CellEdit, ChartCtx, ChartState};
 use crate::details::{self, Tab};
 use crate::dialogs::Dialogs;
+use crate::drive_ui::{self, DriveUi};
 use crate::i18n::tr;
 use crate::output_dialog::{OutputDialog, OutputKind};
 use crate::splash::Splash;
@@ -34,7 +36,17 @@ enum Pending {
     Open,
     OpenSample,
     Import,
+    /// Open the project picked in the Google Drive window (`drive_pick`).
+    OpenDrive,
     Exit,
+}
+
+/// A question about the project file shared through a sync folder.
+enum SyncPrompt {
+    /// The file was replaced since it was opened or saved; `then` runs after saving.
+    ChangedOnDisk { then: Option<Pending> },
+    /// The lock file says the project is open somewhere else.
+    OpenElsewhere { path: PathBuf, owner: LockOwner },
 }
 
 struct Status {
@@ -62,6 +74,23 @@ pub struct HorizonApp {
     autosave: Autosave,
     /// The start-up splash screen, while it's showing.
     splash: Option<Splash>,
+    /// The project file as last read or written, to notice changes made elsewhere.
+    disk: Option<Fingerprint>,
+    /// Tells other computers sharing the folder that the project is open here.
+    lock: Option<ProjectLock>,
+    sync_prompt: Option<SyncPrompt>,
+    drive: DriveUi,
+    /// The Drive file this project was opened from or uploaded to; saving uploads to it.
+    drive_file: Option<gantt_drive::RemoteFile>,
+    /// The project picked in the Google Drive window, while unsaved changes are asked about.
+    drive_pick: Option<gantt_drive::RemoteFile>,
+    /// The local file an upload was started for (to link the result to the right project).
+    drive_upload_of: Option<PathBuf>,
+    /// Someone else saved in Drive since this copy was opened: the latest version there
+    /// and the bytes that weren't uploaded.
+    drive_conflict: Option<(gantt_drive::RemoteFile, Vec<u8>)>,
+    /// The window was closed during an upload; close once it's done.
+    close_after_upload: bool,
 }
 
 fn shortcut(mods: Modifiers, key: Key) -> KeyboardShortcut {
@@ -93,6 +122,15 @@ impl HorizonApp {
             output: None,
             autosave,
             splash: show_splash.then(Splash::new),
+            disk: None,
+            lock: None,
+            sync_prompt: None,
+            drive: DriveUi::new(&cc.egui_ctx),
+            drive_file: None,
+            drive_pick: None,
+            drive_upload_of: None,
+            drive_conflict: None,
+            close_after_upload: false,
         };
         if let Some(w) = autosave_warning {
             app.error(w);
@@ -112,13 +150,26 @@ impl HorizonApp {
         self.view.scroll_to_date = Some(doc.schedule().project_start);
         self.view.scroll_y = 0.0;
         self.doc = doc;
+        self.track_file(path.as_deref());
         self.path = path;
+        self.drive_file = None;
         self.selection = Selection::default();
         self.chart = ChartState::default();
         // Rebuild the row cache now: this can run in the middle of a frame (from a
         // menu), and the chart drawn later in the same frame must see the new rows.
         self.derived = Derived::compute(&self.doc);
         self.derived_dirty = false;
+    }
+
+    /// Remembers what `path` holds now and marks it as open here (a project that is
+    /// no longer open has its lock removed). Unreadable files or read-only folders
+    /// simply go without.
+    fn track_file(&mut self, path: Option<&Path>) {
+        self.disk = path.and_then(|p| Fingerprint::of(p).ok());
+        if self.lock.as_ref().map(ProjectLock::project) != path {
+            self.lock = None;
+            self.lock = path.and_then(|p| ProjectLock::acquire(p).ok());
+        }
     }
 
     fn new_document(&mut self) {
@@ -132,6 +183,17 @@ impl HorizonApp {
             self.import_path(path);
             return;
         }
+        if let Some(owner) = gantt_store::sync::other_owner(path) {
+            self.sync_prompt = Some(SyncPrompt::OpenElsewhere {
+                path: path.to_path_buf(),
+                owner,
+            });
+            return;
+        }
+        self.load_path(path);
+    }
+
+    fn load_path(&mut self, path: &Path) {
         match gantt_store::load(path) {
             Ok(project) => {
                 self.set_document(Document::new(project), Some(path.to_path_buf()));
@@ -243,7 +305,6 @@ impl HorizonApp {
         }
     }
 
-    /// Returns true if the document was saved.
     /// Saves the grid and column widths to the settings once a resize has finished,
     /// so the next start shows the grid the way the user left it.
     fn remember_layout(&mut self, ctx: &Context) {
@@ -262,8 +323,17 @@ impl HorizonApp {
         }
     }
 
+    /// Returns true if the document was saved. If the file was changed elsewhere since
+    /// it was opened or last saved, asks first (and returns false).
     fn save(&mut self) -> bool {
+        if self.sync_prompt.is_some() {
+            return false;
+        }
         match self.path.clone() {
+            Some(p) if self.disk.is_some_and(|d| d.changed(&p)) => {
+                self.sync_prompt = Some(SyncPrompt::ChangedOnDisk { then: None });
+                false
+            }
             Some(p) => self.save_to(p),
             None => self.save_as(),
         }
@@ -276,7 +346,11 @@ impl HorizonApp {
             .set_file_name(name)
             .save_file()
         {
-            Some(p) => self.save_to(p),
+            Some(p) => {
+                // A new file of its own, no longer the Drive one.
+                self.drive_file = None;
+                self.save_to(p)
+            }
             None => false,
         }
     }
@@ -289,6 +363,10 @@ impl HorizonApp {
             Ok(()) => {
                 self.doc.mark_saved();
                 self.info(format!("{} {}", tr("Saved"), path.display()));
+                self.track_file(Some(&path));
+                if let Some(file) = self.drive_file.clone() {
+                    self.upload(&path, Some(file), false);
+                }
                 self.path = Some(path);
                 true
             }
@@ -296,6 +374,157 @@ impl HorizonApp {
                 self.error(format!("{}: {e}", tr("Could not save")));
                 false
             }
+        }
+    }
+
+    // ------------------------------------------------------------ Google Drive
+
+    /// Starts uploading the saved file at `path` (replacing `file`, or as a new file).
+    fn upload(&mut self, path: &Path, file: Option<gantt_drive::RemoteFile>, force: bool) {
+        match std::fs::read(path) {
+            Ok(bytes) => {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                self.drive_upload_of = Some(path.to_path_buf());
+                self.drive.upload(file, name, bytes, force);
+            }
+            Err(e) => self.error(format!("{}: {e}", tr("Could not read the project to upload it"))),
+        }
+    }
+
+    /// File → Google Drive → Save to Google Drive: saves, then uploads (a project not
+    /// yet in Drive becomes a new file there).
+    fn save_to_drive(&mut self) {
+        if self.drive_file.is_some() {
+            self.save();
+            return;
+        }
+        let saved = if self.path.is_some() {
+            self.save()
+        } else {
+            // Never saved: keep the working copy with the other Drive projects.
+            let Some(dir) = drive_ui::cache_dir() else {
+                self.error(tr("No folder for Google Drive projects").to_string());
+                return;
+            };
+            let stamp = chrono::Local::now().format("new-%Y%m%d-%H%M%S").to_string();
+            let name = format!("{}.{}", self.doc.project().name, gantt_store::EXTENSION);
+            let path = dir.join(stamp).join(drive_ui::safe_file_name(&name));
+            if let Err(e) = path.parent().map_or(Ok(()), std::fs::create_dir_all) {
+                self.error(format!("{}: {e}", tr("Could not save")));
+                return;
+            }
+            self.save_to(path)
+        };
+        if saved && let Some(path) = self.path.clone() {
+            self.upload(&path, None, false);
+        }
+    }
+
+    fn drive_command(&mut self, command: drive_ui::Command, ctx: &Context) {
+        match command {
+            drive_ui::Command::Open(file) => {
+                self.drive_pick = Some(file);
+                self.request(Pending::OpenDrive, ctx);
+            }
+            drive_ui::Command::Save => self.save_to_drive(),
+        }
+    }
+
+    /// Writes a downloaded project to its working copy and opens it.
+    fn open_downloaded(&mut self, file: gantt_drive::RemoteFile, bytes: &[u8]) {
+        let Some(dir) = drive_ui::cache_dir().map(|d| d.join(drive_ui::safe_file_name(&file.id))) else {
+            self.error(tr("No folder for Google Drive projects").to_string());
+            return;
+        };
+        let path = dir.join(drive_ui::safe_file_name(&file.name));
+        let written = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, bytes));
+        if let Err(e) = written {
+            self.error(format!("{} {}: {e}", tr("Could not open"), file.name));
+            return;
+        }
+        match gantt_store::load(&path) {
+            Ok(project) => {
+                self.set_document(Document::new(project), Some(path));
+                self.info(format!("{} {} {}", tr("Opened"), file.name, tr("from Google Drive")));
+                self.drive_file = Some(file);
+            }
+            Err(e) => self.error(format!("{} {}: {e}", tr("Could not open"), file.name)),
+        }
+    }
+
+    fn drive_events(&mut self) {
+        for event in self.drive.poll() {
+            match event {
+                drive_ui::Event::SignedIn(account) => {
+                    if !account.email_address.is_empty() {
+                        self.info(format!(
+                            "{} {}",
+                            tr("Google Drive: signed in as"),
+                            account.email_address
+                        ));
+                    }
+                }
+                drive_ui::Event::SignedOut(Some(reason)) => self.error(reason),
+                drive_ui::Event::SignedOut(None) | drive_ui::Event::Files(_) => {}
+                drive_ui::Event::Opened(file, bytes) => self.open_downloaded(file, &bytes),
+                drive_ui::Event::Uploaded(file) => {
+                    let of = self.drive_upload_of.take();
+                    if of.is_some() && of == self.path {
+                        self.info(format!("{} {}", tr("Saved to Google Drive:"), file.name));
+                        self.drive_file = Some(file);
+                    }
+                }
+                drive_ui::Event::Conflict { latest, bytes } => {
+                    let of = self.drive_upload_of.take();
+                    if of.is_some() && of == self.path {
+                        self.drive_conflict = Some((latest, bytes));
+                    }
+                }
+                drive_ui::Event::Error(e) => {
+                    self.drive_upload_of = None;
+                    self.error(e);
+                }
+            }
+        }
+    }
+
+    /// Someone else saved the project in Drive since this copy was opened.
+    fn drive_conflict_modal(&mut self, ctx: &Context) {
+        let Some((latest, _)) = &self.drive_conflict else {
+            return;
+        };
+        let mut choice = None;
+        egui::Modal::new(egui::Id::unique("drive-conflict")).show(ctx, |ui| {
+            ui.set_width(440.0);
+            ui.heading(tr("Changed in Google Drive"));
+            ui.label(format!(
+                "\"{}\" {}",
+                latest.name,
+                tr(
+                    "was changed in Google Drive since you opened it, on another computer or by someone else. \
+                    Your changes are saved on this computer but not in Drive yet."
+                )
+            ));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button(tr("Save as a new file in Drive")).clicked() {
+                    choice = Some(0);
+                }
+                if ui.button(tr("Overwrite")).clicked() {
+                    choice = Some(1);
+                }
+                if ui.button(tr("Not now")).clicked() {
+                    choice = Some(2);
+                }
+            });
+        });
+        let Some(choice) = choice else { return };
+        let (latest, _) = self.drive_conflict.take().expect("open");
+        let Some(path) = self.path.clone() else { return };
+        match choice {
+            0 => self.upload(&path, None, false),
+            1 => self.upload(&path, Some(latest), true),
+            _ => {}
         }
     }
 
@@ -317,6 +546,11 @@ impl HorizonApp {
                 self.set_document(doc, None);
             }
             Pending::Import => self.import_dialog(),
+            Pending::OpenDrive => {
+                if let Some(file) = self.drive_pick.take() {
+                    self.drive.open(file);
+                }
+            }
             Pending::Exit => {
                 self.allow_close = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -341,11 +575,16 @@ impl HorizonApp {
     }
 
     fn display_name(&self) -> String {
-        self.path
+        let name = self
+            .path
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| self.doc.project().name.clone())
+            .unwrap_or_else(|| self.doc.project().name.clone());
+        match self.drive_file {
+            Some(_) => format!("{name} ({})", tr("Google Drive")),
+            None => name,
+        }
     }
 
     // ------------------------------------------------------------ actions
@@ -781,6 +1020,9 @@ impl HorizonApp {
                 {
                     self.save_as();
                 }
+                if let Some(command) = self.drive.menu(ui, true) {
+                    self.drive_command(command, &ctx);
+                }
                 ui.separator();
                 if ui.button(tr("Recover unsaved work…")).clicked() {
                     ui.close();
@@ -1032,6 +1274,11 @@ impl HorizonApp {
                 ui.separator();
                 ui.label(RichText::new(format!("⚠ {over} {}", tr("overallocated resource(s)"))).color(palette.warning));
             }
+            if let Some(note) = self.drive.status() {
+                ui.separator();
+                ui.spinner();
+                ui.label(RichText::new(note).color(palette.weak_text));
+            }
             if let Some(t) = &self.autosave.last_snapshot {
                 ui.separator();
                 ui.label(RichText::new(format!("{} {t}", tr("Recovery copy saved"))).color(palette.weak_text))
@@ -1081,10 +1328,93 @@ impl HorizonApp {
             Some(0) => {
                 if self.save() {
                     self.perform(pending, ctx);
+                } else if let Some(SyncPrompt::ChangedOnDisk { then }) = &mut self.sync_prompt {
+                    // Carry on once the clash is settled.
+                    *then = Some(pending);
+                    self.pending = None;
                 }
             }
             Some(1) => self.perform(pending, ctx),
             Some(2) => self.pending = None,
+            _ => {}
+        }
+    }
+
+    /// Questions about a project file shared through a sync folder.
+    fn sync_modal(&mut self, ctx: &Context) {
+        let Some(prompt) = &self.sync_prompt else { return };
+        let mut choice = None;
+        egui::Modal::new(egui::Id::unique("sync-prompt")).show(ctx, |ui| {
+            ui.set_width(440.0);
+            match prompt {
+                SyncPrompt::ChangedOnDisk { .. } => {
+                    ui.heading(tr("File changed elsewhere"));
+                    ui.label(format!(
+                        "\"{}\" {}",
+                        self.display_name(),
+                        tr(
+                            "has changed since you opened or last saved it: on another computer, by someone else, \
+                            or by a sync service. Saving now would replace those changes."
+                        )
+                    ));
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button(tr("Save a copy…")).clicked() {
+                            choice = Some(0);
+                        }
+                        if ui.button(tr("Overwrite")).clicked() {
+                            choice = Some(1);
+                        }
+                        if ui.button(tr("Cancel")).clicked() {
+                            choice = Some(2);
+                        }
+                    });
+                }
+                SyncPrompt::OpenElsewhere { path, owner } => {
+                    let file = path.file_name().unwrap_or_default().to_string_lossy();
+                    ui.heading(tr("Project already open"));
+                    let place = if owner.is_this_computer() {
+                        tr("in another Horizon Gantt window on this computer").to_string()
+                    } else {
+                        format!("{} {} {} {}", tr("by"), owner.user, tr("on"), owner.host)
+                    };
+                    ui.label(format!(
+                        "\"{file}\" {} {place} {} {}.",
+                        tr("is open"),
+                        tr("since"),
+                        owner.since
+                    ));
+                    ui.label(tr(
+                        "If you both make changes, one of you will lose them. If that app was closed \
+                         without saving or the computer crashed, it is safe to open.",
+                    ));
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button(tr("Open anyway")).clicked() {
+                            choice = Some(0);
+                        }
+                        if ui.button(tr("Cancel")).clicked() {
+                            choice = Some(2);
+                        }
+                    });
+                }
+            }
+        });
+        let Some(choice) = choice else { return };
+        let prompt = self.sync_prompt.take().expect("open");
+        match (prompt, choice) {
+            (SyncPrompt::ChangedOnDisk { then }, 0 | 1) => {
+                let saved = if choice == 0 {
+                    self.save_as()
+                } else {
+                    let path = self.path.clone().expect("a file to overwrite");
+                    self.save_to(path)
+                };
+                if saved && let Some(p) = then {
+                    self.perform(p, ctx);
+                }
+            }
+            (SyncPrompt::OpenElsewhere { path, .. }, 0) => self.load_path(&path),
             _ => {}
         }
     }
@@ -1109,9 +1439,20 @@ fn self_next_working(d: chrono::NaiveDate) -> chrono::NaiveDate {
 impl eframe::App for HorizonApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.doc.is_dirty() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.pending = Some(Pending::Exit);
+        if ctx.input(|i| i.viewport().close_requested()) {
+            if !self.allow_close && self.doc.is_dirty() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.pending = Some(Pending::Exit);
+            } else if self.drive.is_uploading() {
+                // Closing now would lose the upload: wait for it, then close.
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.close_after_upload = true;
+            }
+        }
+        self.drive_events();
+        if self.close_after_upload && !self.drive.is_uploading() && self.drive_conflict.is_none() {
+            self.close_after_upload = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
 
         if let Some(splash) = &mut self.splash {
@@ -1187,6 +1528,11 @@ impl eframe::App for HorizonApp {
             }
         }
         self.unsaved_modal(&ctx);
+        self.sync_modal(&ctx);
+        self.drive_conflict_modal(&ctx);
+        if let Some(command) = self.drive.windows(&ctx) {
+            self.drive_command(command, &ctx);
+        }
 
         for a in actions {
             self.apply(a, &ctx);
@@ -1205,6 +1551,8 @@ impl eframe::App for HorizonApp {
     fn on_exit(&mut self) {
         // Reached only after the user saved or chose "Don't save": nothing to recover.
         self.autosave.close();
+        self.lock = None;
+        self.drive.cancel_sign_in();
     }
 }
 

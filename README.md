@@ -50,6 +50,7 @@ in each `#[cfg(test)]` module.
 | `crates/gantt-store` | `.hgantt` file format: a SQLite database (schema version in `PRAGMA user_version`), saved atomically. |
 | `crates/gantt-io` | Import/export: Markdown, Microsoft Project XML (MSPDI), Excel (.xlsx; import also .xls/.ods) and CSV. |
 | `crates/gantt-render` | Chart output: SVG scenes, PNG (resvg), multi-page PDF with selectable text (krilla), Windows printing (GDI). |
+| `crates/gantt-drive` | Google Drive: browser sign-in (OAuth with PKCE), list/download/upload project files, sign-in kept in Windows Credential Manager. |
 | `crates/horizon-gantt` | The egui desktop app: task grid, timeline, details panel, dialogs. |
 
 ## Features (so far)
@@ -85,6 +86,14 @@ in each `#[cfg(test)]` module.
   File → Options…) to `%LOCALAPPDATA%\HorizonGantt\Recovery`; after a crash the next start offers it back
   (also File → Recover unsaved work…). Optionally saves the project file itself automatically.
   Preferences live in `%APPDATA%\HorizonGantt\settings.ini`.
+- **Projects in a cloud folder** (Google Drive, OneDrive, Dropbox…): while a project is open, a small
+  `.<name>.hgantt.lock` file next to it tells the app on other computers, which warns before opening it
+  twice. Saving checks that nobody changed the file in the meantime and offers to save a copy instead of
+  overwriting their work. Sync services don't merge edits, so only one person should edit a project at a time.
+- **Google Drive** (File → Google Drive): sign in with a Google account, save projects to Drive and open
+  them on another computer. The app only gets access to the projects it saves there. Saving checks that nobody
+  else saved the file in Drive in the meantime. Builds need a Google OAuth client; see
+  [docs/google-drive.md](docs/google-drive.md).
 - **Splash screen** with the logo for about two seconds at startup (click or press a key to skip;
   turn it off in File → Options…).
 

@@ -23,6 +23,8 @@ egui_extras.workspace = true
 rfd.workspace = true
 # Same date type egui_extras' date picker uses.
 jiff = { version = "1.0", default-features = false, features = ["std"] }
+gantt-drive.workspace = true
+webbrowser = "1.2.8"
 
 [build-dependencies]
 winresource = "0.1.34"
