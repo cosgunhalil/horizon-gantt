@@ -105,6 +105,12 @@ impl Column {
     }
 }
 
+/// Grid column widths in pixels, in the order of `chart::columns()`.
+pub const DEFAULT_COLUMN_WIDTHS: [f32; 8] = [42.0, 230.0, 72.0, 88.0, 88.0, 44.0, 96.0, 140.0];
+
+/// The narrowest a grid column can be dragged.
+pub const MIN_COLUMN_WIDTH: f32 = 24.0;
+
 #[derive(Debug, Clone)]
 pub struct ViewState {
     /// Timeline scale.
@@ -113,6 +119,8 @@ pub struct ViewState {
     pub scroll_x: f64,
     pub scroll_y: f32,
     pub grid_width: f32,
+    /// Width of each grid column; resized by dragging the header borders.
+    pub column_widths: [f32; 8],
     pub row_height: f32,
     pub show_critical: bool,
     pub baseline_slot: Option<u8>,
@@ -128,6 +136,7 @@ impl Default for ViewState {
             scroll_x: 0.0,
             scroll_y: 0.0,
             grid_width: 560.0,
+            column_widths: DEFAULT_COLUMN_WIDTHS,
             row_height: 26.0,
             show_critical: true,
             baseline_slot: Some(0),

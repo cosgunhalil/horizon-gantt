@@ -13,7 +13,7 @@ use gantt_core::Document;
 use gantt_core::model::{LinkKind, ScheduleMode, TaskId};
 
 use crate::i18n::tr;
-use crate::state::{Action, Column, Derived, Selection, ViewState};
+use crate::state::{Action, Column, Derived, MIN_COLUMN_WIDTH, Selection, ViewState};
 use crate::theme::Palette;
 use crate::util::{format_date, format_duration, month_long, month_short, weekday_short};
 
@@ -21,33 +21,48 @@ pub const HEADER_H: f32 = 44.0;
 const SCROLLBAR: f32 = 12.0;
 const SPLITTER: f32 = 5.0;
 const INDENT: f32 = 16.0;
+/// How long the pointer rests on a cut-off cell before its full text is shown.
+const HOVER_TIP_DELAY: f64 = 2.0;
+/// Pointer distance from a header column border that grabs it for resizing.
+const BORDER_GRAB: f32 = 4.0;
+/// The widest double-clicking a header border makes a column.
+const MAX_FIT_WIDTH: f32 = 1200.0;
 pub const MIN_PX_PER_DAY: f64 = 0.25;
 pub const MAX_PX_PER_DAY: f64 = 120.0;
 
 pub struct ColumnDef {
     pub column: Column,
     pub title: &'static str,
-    pub width: f32,
     pub right_align: bool,
 }
 
+/// The grid columns, in the order of `ViewState::column_widths`.
 pub fn columns() -> [ColumnDef; 8] {
-    let c = |column, title, width, right_align| ColumnDef {
+    let c = |column, title, right_align| ColumnDef {
         column,
         title,
-        width,
         right_align,
     };
     [
-        c(Column::Id, "#", 42.0, true),
-        c(Column::Name, tr("Task name"), 230.0, false),
-        c(Column::Duration, tr("Duration"), 72.0, true),
-        c(Column::Start, tr("Start"), 88.0, false),
-        c(Column::Finish, tr("Finish"), 88.0, false),
-        c(Column::Percent, "%", 44.0, true),
-        c(Column::Predecessors, tr("Predecessors"), 96.0, false),
-        c(Column::Resources, tr("Resources"), 140.0, false),
+        c(Column::Id, "#", true),
+        c(Column::Name, tr("Task name"), false),
+        c(Column::Duration, tr("Duration"), true),
+        c(Column::Start, tr("Start"), false),
+        c(Column::Finish, tr("Finish"), false),
+        c(Column::Percent, "%", true),
+        c(Column::Predecessors, tr("Predecessors"), false),
+        c(Column::Resources, tr("Resources"), false),
     ]
+}
+
+/// Left edge and width of each grid column, as currently sized.
+fn column_spans(lay: &Layout, view: &ViewState) -> [(f32, f32); 8] {
+    let mut left = lay.grid.left();
+    view.column_widths.map(|w| {
+        let span = (left, w);
+        left += w;
+        span
+    })
 }
 
 /// Origin of the timeline's world coordinates.
@@ -101,6 +116,12 @@ enum Drag {
     Splitter {
         width: f32,
     },
+    /// Resizing grid column `index` by its right border.
+    Column {
+        index: usize,
+        width: f32,
+        grid_width: f32,
+    },
     /// Reordering rows in the grid.
     Row {
         task: TaskId,
@@ -112,6 +133,15 @@ enum Drag {
 pub struct ChartState {
     pub editing: Option<CellEdit>,
     drag: Option<Drag>,
+    hover: Option<Hover>,
+}
+
+/// The grid cell under the pointer and since when (`InputState::time`), for the full-text tooltip.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Hover {
+    task: TaskId,
+    column: Column,
+    since: f64,
 }
 
 /// Timeline coordinate mapping.
@@ -358,7 +388,9 @@ pub fn show(ui: &mut Ui, cx: &ChartCtx<'_>, view: &mut ViewState, st: &mut Chart
         Stroke::new(1.0, pal.grid_line),
     );
 
+    header_interaction(ui, cx, &lay, view, st);
     grid_interaction(ui, cx, &lay, view, st, actions);
+    cell_tooltip(ui, cx, &lay, view, st);
     row_drag(ui, cx, &lay, view, st, actions);
     timeline_interaction(ui, cx, &lay, view, geo, st, actions);
     scrollbars(ui, &painter, cx, &lay, view, st, content_h, max_scroll_y);
@@ -382,17 +414,17 @@ pub fn zoom_at(view: &mut ViewState, factor: f64, anchor_px: f64) {
 fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, first: usize, last: usize) {
     let pal = cx.palette;
     let project = cx.doc.project();
-    let times = &cx.doc.schedule().times;
     let font = FontId::proportional(13.0);
     let row_h = view.row_height;
 
     // header
     let header = Rect::from_min_max(lay.grid.min, pos2(lay.grid.right(), lay.grid_body.top()));
     p.rect_filled(header, 0.0, pal.header_bg);
-    let mut x = lay.grid.left();
-    for col in columns() {
-        let r = Rect::from_min_size(pos2(x, header.top()), vec2(col.width, HEADER_H));
-        let cp = p.with_clip_rect(r.intersect(lay.grid));
+    let spans = column_spans(lay, view);
+    for (col, (left, width)) in columns().into_iter().zip(spans) {
+        let r = Rect::from_min_size(pos2(left, header.top()), vec2(width, HEADER_H));
+        let x = r.right();
+        let cp = p.with_clip_rect(r.shrink2(vec2(1.0, 0.0)).intersect(lay.grid));
         cp.text(
             r.left_center() + vec2(6.0, 0.0),
             Align2::LEFT_CENTER,
@@ -400,7 +432,6 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
             font.clone(),
             pal.header_text,
         );
-        x += col.width;
         p.line_segment(
             [pos2(x, header.top()), pos2(x, lay.grid.bottom())],
             Stroke::new(1.0, pal.grid_line),
@@ -417,7 +448,7 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
         let row_rect = Rect::from_min_size(pos2(lay.grid.left(), y), vec2(lay.grid.width(), row_h));
         let Some(&pos) = cx.derived.visible.get(r) else {
             body.text(
-                pos2(lay.grid.left() + 42.0 + 8.0, row_rect.center().y),
+                pos2(lay.grid.left() + view.column_widths[0] + 8.0, row_rect.center().y),
                 Align2::LEFT_CENTER,
                 tr("Double-click to add a task"),
                 font.clone(),
@@ -438,11 +469,8 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
         );
 
         let summary = project.is_summary(pos);
-        let t = &times[pos];
-        let mut x = lay.grid.left();
-        for col in columns() {
-            let cell = Rect::from_min_size(pos2(x, y), vec2(col.width, row_h));
-            x += col.width;
+        for (col, (left, width)) in columns().into_iter().zip(spans) {
+            let cell = Rect::from_min_size(pos2(left, y), vec2(width, row_h));
             let cp = body.with_clip_rect(cell.shrink2(vec2(1.0, 0.0)).intersect(lay.grid_body));
             let mut color = pal.text;
             let text: String = match col.column {
@@ -470,11 +498,7 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
                         );
                     }
                     let tx = cell.left() + 6.0 + indent + INDENT;
-                    let name_font = if summary {
-                        FontId::proportional(13.5)
-                    } else {
-                        font.clone()
-                    };
+                    let name_font = name_font(summary);
                     if task.mode == ScheduleMode::Manual && !summary {
                         // Pin marker for manually scheduled tasks.
                         let c = pos2(tx + 3.0, cell.center().y - 2.0);
@@ -498,18 +522,7 @@ fn draw_grid(p: &Painter, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, fir
                     }
                     continue;
                 }
-                Column::Duration => {
-                    if task.duration == 0 && !summary {
-                        tr("Milestone").to_string()
-                    } else {
-                        format_duration(task.duration)
-                    }
-                }
-                Column::Start => format_date(t.start),
-                Column::Finish => format_date(t.finish),
-                Column::Percent => format!("{}%", task.percent_complete),
-                Column::Predecessors => cx.derived.pred_text[pos].clone(),
-                Column::Resources => cx.derived.res_text[pos].clone(),
+                column => cell_display(cx, pos, column),
             };
             if summary {
                 color = if col.column == Column::Id {
@@ -548,15 +561,170 @@ fn draw_toggle(p: &Painter, c: Pos2, collapsed: bool, color: Color32) {
     p.add(Shape::convex_polygon(pts, color, Stroke::NONE));
 }
 
-fn column_at(lay: &Layout, x: f32) -> Option<(Column, Rect)> {
-    let mut left = lay.grid.left();
-    for col in columns() {
-        if x >= left && x < left + col.width {
-            return Some((col.column, Rect::from_min_size(pos2(left, 0.0), vec2(col.width, 0.0))));
+fn column_at(lay: &Layout, view: &ViewState, x: f32) -> Option<(Column, Rect)> {
+    columns()
+        .into_iter()
+        .zip(column_spans(lay, view))
+        .find(|(_, (left, width))| x >= *left && x < left + width)
+        .map(|(col, (left, width))| (col.column, Rect::from_min_size(pos2(left, 0.0), vec2(width, 0.0))))
+}
+
+fn name_font(summary: bool) -> FontId {
+    FontId::proportional(if summary { 13.5 } else { 13.0 })
+}
+
+/// The text a grid cell shows.
+fn cell_display(cx: &ChartCtx<'_>, pos: usize, column: Column) -> String {
+    let project = cx.doc.project();
+    let task = &project.tasks[pos];
+    let t = &cx.doc.schedule().times[pos];
+    match column {
+        Column::Id => (pos + 1).to_string(),
+        Column::Name => task.name.clone(),
+        Column::Duration => {
+            if task.duration == 0 && !project.is_summary(pos) {
+                tr("Milestone").to_string()
+            } else {
+                format_duration(task.duration)
+            }
         }
-        left += col.width;
+        Column::Start => format_date(t.start),
+        Column::Finish => format_date(t.finish),
+        Column::Percent => format!("{}%", task.percent_complete),
+        Column::Predecessors => cx.derived.pred_text[pos].clone(),
+        Column::Resources => cx.derived.res_text[pos].clone(),
     }
-    None
+}
+
+/// A cell's text, its font, and the space before the text inside the cell
+/// (in the Name column: the outline indent, the toggle and the manual-task pin).
+fn cell_label(cx: &ChartCtx<'_>, pos: usize, column: Column) -> (String, FontId, f32) {
+    let text = cell_display(cx, pos, column);
+    if column != Column::Name {
+        return (text, FontId::proportional(13.0), 6.0);
+    }
+    let project = cx.doc.project();
+    let task = &project.tasks[pos];
+    let summary = project.is_summary(pos);
+    let pin = if task.mode == ScheduleMode::Manual && !summary {
+        12.0
+    } else {
+        0.0
+    };
+    (
+        text,
+        name_font(summary),
+        6.0 + task.level as f32 * INDENT + INDENT + pin,
+    )
+}
+
+/// How far a cell's text reaches from the cell's left edge.
+fn cell_text_extent(ui: &Ui, cx: &ChartCtx<'_>, pos: usize, column: Column) -> f32 {
+    let (text, font, inset) = cell_label(cx, pos, column);
+    inset + text_width(ui, text, font)
+}
+
+fn text_width(ui: &Ui, text: String, font: FontId) -> f32 {
+    ui.painter().layout_no_wrap(text, font, Color32::WHITE).size().x
+}
+
+/// Sets a column's width and widens or narrows the grid by the same amount, so the
+/// columns that were visible stay visible.
+fn resize_column(view: &mut ViewState, index: usize, from_width: f32, from_grid_width: f32, to_width: f32) {
+    let width = to_width.max(MIN_COLUMN_WIDTH);
+    view.column_widths[index] = width;
+    view.grid_width = (from_grid_width + width - from_width).max(120.0);
+}
+
+/// Drags the borders between the grid's column headers to resize the columns; a
+/// double-click on a border fits the column to its widest text.
+fn header_interaction(ui: &mut Ui, cx: &ChartCtx<'_>, lay: &Layout, view: &mut ViewState, st: &mut ChartState) {
+    let header = Rect::from_min_max(lay.grid.min, pos2(lay.grid.right(), lay.grid_body.top()));
+    let resp = ui.interact(header, Id::unique("chart-grid-header"), Sense::click_and_drag());
+    let spans = column_spans(lay, view);
+    let border_at = |x: f32| {
+        spans
+            .iter()
+            .enumerate()
+            .map(|(i, (left, width))| (i, (left + width - x).abs()))
+            .filter(|(_, d)| *d <= BORDER_GRAB)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    };
+    let on_border = resp.hover_pos().and_then(|p| border_at(p.x)).is_some();
+    if on_border || matches!(st.drag, Some(Drag::Column { .. })) {
+        ui.ctx().set_cursor_icon(CursorIcon::ResizeColumn);
+    }
+    if resp.drag_started()
+        && let Some(index) = ui.input(|i| i.pointer.press_origin()).and_then(|p| border_at(p.x))
+    {
+        st.drag = Some(Drag::Column {
+            index,
+            width: view.column_widths[index],
+            grid_width: lay.grid.width(),
+        });
+    }
+    if let (
+        Some(Drag::Column {
+            index,
+            width,
+            grid_width,
+        }),
+        Some(d),
+    ) = (st.drag, resp.total_drag_delta())
+    {
+        resize_column(view, index, width, grid_width, width + d.x);
+    }
+    if resp.double_clicked()
+        && let Some(index) = resp.interact_pointer_pos().and_then(|p| border_at(p.x))
+    {
+        let col = &columns()[index];
+        let title = 6.0 + text_width(ui, col.title.to_string(), FontId::proportional(13.0));
+        let widest = cx
+            .derived
+            .visible
+            .iter()
+            .map(|&pos| cell_text_extent(ui, cx, pos, col.column))
+            .fold(title, f32::max);
+        let fit = (widest + 8.0).min(MAX_FIT_WIDTH);
+        resize_column(view, index, view.column_widths[index], lay.grid.width(), fit);
+    }
+}
+
+/// When the pointer has rested on a grid cell whose text is cut off for
+/// `HOVER_TIP_DELAY` seconds, shows the cell's full text next to it.
+fn cell_tooltip(ui: &Ui, cx: &ChartCtx<'_>, lay: &Layout, view: &ViewState, st: &mut ChartState) {
+    let (pointer, pressed, now) = ui.input(|i| (i.pointer.hover_pos(), i.pointer.any_down(), i.time));
+    let idle = !pressed && st.drag.is_none() && st.editing.is_none();
+    let target = pointer
+        .filter(|_| idle && ui.rect_contains_pointer(lay.grid_body))
+        .and_then(|p| {
+            let row = ((p.y - lay.grid_body.top() + view.scroll_y) / view.row_height).floor();
+            let pos = *cx.derived.visible.get(row.max(0.0) as usize)?;
+            let (column, rect) = column_at(lay, view, p.x)?;
+            let visible = rect.right().min(lay.grid.right()) - rect.left();
+            Some((p, pos, column, visible))
+        });
+    let Some((p, pos, column, visible)) = target else {
+        st.hover = None;
+        return;
+    };
+    let task = cx.doc.project().tasks[pos].id;
+    let since = match st.hover {
+        Some(h) if h.task == task && h.column == column => h.since,
+        _ => now,
+    };
+    st.hover = Some(Hover { task, column, since });
+    if cell_text_extent(ui, cx, pos, column) <= visible - 1.0 {
+        return;
+    }
+    let waited = now - since;
+    if waited >= HOVER_TIP_DELAY {
+        tooltip_text(ui, p, &cell_display(cx, pos, column));
+    } else {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_secs_f64(HOVER_TIP_DELAY - waited));
+    }
 }
 
 fn cell_text(cx: &ChartCtx<'_>, pos: usize, column: Column) -> String {
@@ -588,7 +756,7 @@ fn grid_interaction(
             Some(&task_pos) => {
                 let task = &cx.doc.project().tasks[task_pos];
                 let summary = cx.doc.project().is_summary(task_pos);
-                let toggle_x = lay.grid.left() + 42.0 + 6.0 + task.level as f32 * INDENT;
+                let toggle_x = lay.grid.left() + view.column_widths[0] + 6.0 + task.level as f32 * INDENT;
                 let on_toggle = summary && pos.x >= toggle_x && pos.x < toggle_x + INDENT;
                 if resp.clicked() {
                     if on_toggle {
@@ -615,7 +783,7 @@ fn grid_interaction(
                 }
                 if resp.double_clicked()
                     && !on_toggle
-                    && let Some((column, _)) = column_at(lay, pos.x)
+                    && let Some((column, _)) = column_at(lay, view, pos.x)
                 {
                     let calc = summary && matches!(column, Column::Duration | Column::Start | Column::Percent);
                     if column.editable() && !calc {
@@ -691,17 +859,11 @@ fn cell_editor(
         return;
     };
     let y = lay.grid_body.top() + row as f32 * view.row_height - view.scroll_y;
-    let Some((left, width)) = ({
-        let mut left = lay.grid.left();
-        let mut found = None;
-        for col in columns() {
-            if col.column == edit.column {
-                found = Some((left, col.width));
-            }
-            left += col.width;
-        }
-        found
-    }) else {
+    let Some((_, (left, width))) = columns()
+        .into_iter()
+        .zip(column_spans(lay, view))
+        .find(|(col, _)| col.column == edit.column)
+    else {
         return;
     };
     let mut rect = Rect::from_min_size(pos2(left, y), vec2(width, view.row_height)).shrink(1.0);
@@ -1145,7 +1307,7 @@ fn row_drag(
     };
     if let Some((gap, _, level)) = row_drop(cx, lay, view, task, p.y) {
         let y = lay.grid_body.top() + gap as f32 * view.row_height - view.scroll_y;
-        let x = lay.grid.left() + 42.0 + 6.0 + level as f32 * INDENT;
+        let x = lay.grid.left() + view.column_widths[0] + 6.0 + level as f32 * INDENT;
         let painter = ui.painter().with_clip_rect(Rect::from_min_max(
             pos2(lay.grid.left(), lay.grid_body.top() - 2.0),
             pos2(lay.tl.right(), lay.grid_body.bottom() + 2.0),
@@ -1195,7 +1357,13 @@ fn tooltip_text(ui: &Ui, at: Pos2, text: &str) {
     let painter = ui
         .ctx()
         .layer_painter(LayerId::new(Order::Tooltip, Id::unique("chart-drag-tip")));
-    let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(12.0), ui.visuals().text_color());
+    // Very long texts wrap instead of running off the screen.
+    let galley = painter.layout(
+        text.to_string(),
+        FontId::proportional(12.0),
+        ui.visuals().text_color(),
+        600.0,
+    );
     let rect = Rect::from_min_size(at + vec2(14.0, 14.0), galley.size() + vec2(12.0, 8.0));
     painter.rect_filled(rect, 4.0, ui.visuals().window_fill);
     painter.rect_stroke(rect, 4.0, ui.visuals().window_stroke, StrokeKind::Inside);
@@ -1739,5 +1907,151 @@ mod tests {
             !actions.iter().any(|a| matches!(a, Action::MoveBefore(..))),
             "{actions:?}"
         );
+    }
+
+    /// Runs the chart for one frame per `(time, events)` and returns, per frame, how
+    /// many painted texts are exactly `needle` (the cell plus, when shown, the tooltip).
+    fn run_frames(
+        doc: &Document,
+        view: &mut ViewState,
+        frames: Vec<(f64, Vec<egui::Event>)>,
+        needle: &str,
+    ) -> Vec<usize> {
+        let ctx = egui::Context::default();
+        let derived = Derived::compute(doc);
+        let selection = Selection::default();
+        let mut st = ChartState::default();
+        let mut actions = Vec::new();
+        let mut counts = Vec::new();
+        for (time, events) in frames {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0))),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let out = ctx.run_ui(input, |ui| {
+                let palette = Palette::for_visuals(ui.visuals());
+                egui::CentralPanel::no_frame().show(ui, |ui| {
+                    let cx = ChartCtx {
+                        doc,
+                        derived: &derived,
+                        selection: &selection,
+                        palette,
+                    };
+                    show(ui, &cx, view, &mut st, &mut actions);
+                });
+            });
+            counts.push(
+                out.shapes
+                    .iter()
+                    .filter(|c| matches!(&c.shape, Shape::Text(t) if t.galley.text() == needle))
+                    .count(),
+            );
+            out.drop_without_applying_deltas();
+        }
+        counts
+    }
+
+    const LONG_NAME: &str = "Prepare the detailed migration plan for every regional warehouse and its suppliers";
+
+    fn named_task(name: &str) -> Document {
+        let mut doc = empty();
+        doc.insert_task(0, name).unwrap();
+        doc
+    }
+
+    /// The middle of the first row's Name cell.
+    fn name_cell(view: &ViewState) -> Pos2 {
+        pos2(view.column_widths[0] + 100.0, HEADER_H + view.row_height / 2.0)
+    }
+
+    #[test]
+    fn dragging_a_header_border_resizes_the_column_and_the_grid() {
+        let doc = named_task(LONG_NAME);
+        let mut view = ViewState::default();
+        let border = view.column_widths[0] + view.column_widths[1];
+        let from = pos2(border, HEADER_H / 2.0);
+        mouse_drag(&doc, &mut view, from, from + vec2(150.0, 0.0));
+        assert_eq!(view.column_widths[1], 230.0 + 150.0);
+        assert_eq!(view.grid_width, 560.0 + 150.0);
+        assert_eq!(view.column_widths[2], 72.0, "other columns keep their width");
+
+        mouse_drag(&doc, &mut view, from + vec2(150.0, 0.0), from - vec2(400.0, 0.0));
+        assert_eq!(
+            view.column_widths[1], MIN_COLUMN_WIDTH,
+            "never narrower than the minimum"
+        );
+    }
+
+    #[test]
+    fn double_clicking_a_header_border_fits_the_column() {
+        use egui::{Event, PointerButton};
+        let doc = named_task(LONG_NAME);
+        let mut view = ViewState::default();
+        let at = pos2(view.column_widths[0] + view.column_widths[1], HEADER_H / 2.0);
+        let button = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        let frames = vec![
+            (0.0, vec![Event::PointerMoved(at)]),
+            (0.05, vec![button(true)]),
+            (0.08, vec![button(false)]),
+            (0.12, vec![button(true)]),
+            (0.15, vec![button(false)]),
+            (0.2, vec![]),
+        ];
+        run_frames(&doc, &mut view, frames, LONG_NAME);
+        let width = view.column_widths[1];
+        assert!(width > 400.0 && width < MAX_FIT_WIDTH, "fitted width {width}");
+        assert_eq!(view.grid_width, 560.0 + width - 230.0);
+
+        // Fitted, the name is no longer cut off, so resting on it shows no tooltip.
+        let p = name_cell(&view);
+        let counts = run_frames(
+            &doc,
+            &mut view,
+            vec![(0.0, vec![egui::Event::PointerMoved(p)]), (2.5, vec![])],
+            LONG_NAME,
+        );
+        assert_eq!(counts, vec![1, 1]);
+    }
+
+    #[test]
+    fn resting_on_a_cut_off_name_shows_it_in_full_after_two_seconds() {
+        let doc = named_task(LONG_NAME);
+        let mut view = ViewState::default();
+        let p = name_cell(&view);
+        let frames = vec![
+            (0.0, vec![egui::Event::PointerMoved(p)]),
+            (1.0, vec![]),
+            (1.9, vec![]),
+            (2.1, vec![]),
+            // Moving within the same cell keeps the tooltip ...
+            (2.2, vec![egui::Event::PointerMoved(p + vec2(20.0, 0.0))]),
+            // ... moving to another cell restarts the wait.
+            (2.3, vec![egui::Event::PointerMoved(p + vec2(200.0, 0.0))]),
+            (2.4, vec![egui::Event::PointerMoved(p)]),
+            (3.0, vec![]),
+        ];
+        let counts = run_frames(&doc, &mut view, frames, LONG_NAME);
+        assert_eq!(counts, vec![1, 1, 1, 2, 2, 1, 1, 1]);
+    }
+
+    #[test]
+    fn a_name_that_fits_gets_no_tooltip() {
+        let doc = named_task("Short");
+        let mut view = ViewState::default();
+        let p = name_cell(&view);
+        let counts = run_frames(
+            &doc,
+            &mut view,
+            vec![(0.0, vec![egui::Event::PointerMoved(p)]), (2.5, vec![])],
+            "Short",
+        );
+        assert_eq!(counts, vec![1, 1]);
     }
 }
