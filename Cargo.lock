@@ -1595,7 +1595,7 @@ dependencies = [
 
 [[package]]
 name = "gantt-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "thiserror 2.0.21",
@@ -1603,7 +1603,7 @@ dependencies = [
 
 [[package]]
 name = "gantt-drive"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "getrandom",
@@ -1617,7 +1617,7 @@ dependencies = [
 
 [[package]]
 name = "gantt-io"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calamine",
  "chrono",
@@ -1630,7 +1630,7 @@ dependencies = [
 
 [[package]]
 name = "gantt-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "gantt-core",
@@ -1644,7 +1644,7 @@ dependencies = [
 
 [[package]]
 name = "gantt-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "gantt-core",
@@ -1891,7 +1891,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "horizon-gantt"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "eframe",
