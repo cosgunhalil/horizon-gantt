@@ -15,4 +15,4 @@ thiserror.workspace = true
 roxmltree = "0.21.2"
 csv = "1.4.0"
 rust_xlsxwriter = "0.105.0"
-calamine = "0.39.0"
+calamine = "0.40.0"
